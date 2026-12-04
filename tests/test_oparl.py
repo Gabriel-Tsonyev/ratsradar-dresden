@@ -1,0 +1,94 @@
+import io
+import json
+import urllib.error
+
+import pytest
+
+from ratsradar.oparl import OparlGesperrt, hole_json, seiten
+
+
+class Antwort(io.BytesIO):
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *a):
+        return False
+
+
+def mache_spion(daten=None):
+    def oeffne(req, timeout=None):
+        oeffne.aufrufe += 1
+        oeffne.url = req.full_url if hasattr(req, "full_url") else req
+        return Antwort(json.dumps(daten or {"ok": True}).encode("utf-8"))
+    oeffne.aufrufe = 0
+    return oeffne
+
+
+def mache_fehler(code):
+    def oeffne(req, timeout=None):
+        oeffne.aufrufe += 1
+        raise urllib.error.HTTPError(req.full_url, code, "x", {}, None)
+    oeffne.aufrufe = 0
+    return oeffne
+
+
+def test_http_wird_https():
+    spion = mache_spion()
+    hole_json("http://oparl.dresden.de/bodies", oeffne=spion, pause_s=0)
+    assert spion.url.startswith("https://")
+
+
+def test_drei_mal_503_wirft_gesperrt():
+    immer_503 = mache_fehler(503)
+    with pytest.raises(OparlGesperrt):
+        hole_json("https://oparl.dresden.de/x", oeffne=immer_503, pause_s=0)
+    assert immer_503.aufrufe == 3
+
+
+def test_429_wird_wiederholt_dann_erfolg():
+    folge = [mache_fehler(429), mache_spion({"ok": 1})]
+
+    def oeffne(req, timeout=None):
+        f = folge[0] if oeffne.n == 0 else folge[1]
+        oeffne.n += 1
+        return f(req, timeout)
+    oeffne.n = 0
+    assert hole_json("https://oparl.dresden.de/x", oeffne=oeffne, pause_s=0) == {"ok": 1}
+
+
+def test_404_wird_nicht_wiederholt():
+    nf = mache_fehler(404)
+    with pytest.raises(urllib.error.HTTPError):
+        hole_json("https://oparl.dresden.de/x", oeffne=nf, pause_s=0)
+    assert nf.aufrufe == 1
+
+
+def test_fremder_host_wird_abgelehnt():
+    with pytest.raises(ValueError):
+        hole_json("https://ratsinfo.dresden.de/x", oeffne=mache_spion(), pause_s=0)
+
+
+def test_personen_endpunkte_werden_abgelehnt():
+    for pfad in ("person", "membership"):
+        with pytest.raises(ValueError):
+            hole_json(f"https://oparl.dresden.de/{pfad}?body=1", oeffne=mache_spion(), pause_s=0)
+
+
+DREI = {
+    "https://a/1": {"data": [1], "links": {"next": "https://a/2"}},
+    "https://a/2": {"data": [2], "links": {"next": "https://a/3"}},
+    "https://a/3": {"data": [3], "links": {}},
+}
+
+
+def drei_seiten(url):
+    return DREI[url]
+
+
+def test_seiten_folgen_next():
+    assert [u for u, _ in seiten("https://a/1", hole=drei_seiten)] == ["https://a/1", "https://a/2", "https://a/3"]
+
+
+def test_wiederaufnahme_startet_bei_gemerkter_url():
+    urls = [u for u, _ in seiten("https://a/1", ab_url="https://a/3", hole=drei_seiten)]
+    assert urls == ["https://a/3"]
