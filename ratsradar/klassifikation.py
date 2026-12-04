@@ -1,0 +1,120 @@
+"""Themenklasse Mobilitaet je Vorlage ueber `claude -p` mit festem JSON-Schema.
+
+Ein Aufruf je Vorlage. Titel und Volltext gehen ueber stdin, nie als Argument.
+"""
+import json
+import subprocess
+import sys
+import time
+from dataclasses import dataclass
+
+from . import config
+
+SCHEMA = {
+    "type": "object",
+    "properties": {
+        "mobilitaet": {"type": "boolean"},
+        "unterthema": {"type": "string", "enum": [*config.UNTERTHEMEN, "keines"]},
+    },
+    "required": ["mobilitaet", "unterthema"],
+    "additionalProperties": False,
+}
+
+# Vorlaeufiger Systemtext; Aufgabe 6 leitet ihn aus codebuch.md ab.
+SYSTEM = (
+    "Du klassifizierst Vorlagen des Dresdner Stadtrats. Frage: Betrifft die Vorlage im Kern Mobilitaet "
+    "(Verkehr von Personen oder Guetern, Verkehrswege, Verkehrsmittel)? Antworte ausschliesslich im Schema. "
+    "Bei mobilitaet=false ist unterthema keines. Unterthemen: " + ", ".join(config.UNTERTHEMEN) + "."
+)
+
+VERSUCHE = 2
+
+
+@dataclass
+class Ergebnis:
+    mobilitaet: bool | None
+    unterthema: str | None
+    ohne_volltext: bool
+    fehler: str | None
+    sekunden: float
+    tokens_ein: int
+    tokens_aus: int
+    kosten_usd: float
+
+
+def _pruefe_argument(text: str) -> str:
+    # claude ist unter Windows ein .CMD-Shim: Argumente laufen durch cmd.exe.
+    if any(z in text for z in ('"', "%", "\n", "\r")):
+        raise ValueError("Systemtext muss einzeilig sein und darf weder \" noch % enthalten")
+    return text
+
+
+def befehl(system: str = SYSTEM) -> list[str]:
+    return [
+        "claude", "-p",
+        "--model", config.MODELL,
+        "--setting-sources", "",
+        "--strict-mcp-config",
+        "--tools", "",
+        "--disable-slash-commands",
+        "--no-session-persistence",
+        "--system-prompt", _pruefe_argument(system),
+        "--output-format", "json",
+        "--json-schema", json.dumps(SCHEMA),
+    ]
+
+
+def eingabe(titel: str, vorlagentyp: str, volltext: str | None) -> str:
+    teile = [f"Vorlagentyp: {vorlagentyp}", f"Titel: {titel}"]
+    if volltext:
+        teile.append("Volltext (gekuerzt):\n" + volltext[: config.MAX_ZEICHEN])
+    else:
+        teile.append("Volltext: keiner vorhanden, entscheide nur aus Titel und Vorlagentyp.")
+    return "\n".join(teile)
+
+
+def _tokens(usage: dict) -> tuple[int, int]:
+    ein = sum(int(usage.get(k) or 0) for k in ("input_tokens", "cache_creation_input_tokens", "cache_read_input_tokens"))
+    return ein, int(usage.get("output_tokens") or 0)
+
+
+def klassifiziere(titel: str, vorlagentyp: str, volltext: str | None, *, lauf=subprocess.run,
+                  system: str = SYSTEM) -> Ergebnis:
+    ohne = not volltext
+    cmd = befehl(system)
+    text = eingabe(titel, vorlagentyp, volltext)
+    config.DATEN.joinpath("leer").mkdir(parents=True, exist_ok=True)
+    fehler = None
+    sekunden = 0.0
+    ein = aus = 0
+    kosten = 0.0
+    for _ in range(VERSUCHE):
+        t0 = time.time()
+        try:
+            r = lauf(cmd, input=text, capture_output=True, text=True, encoding="utf-8",
+                     cwd=str(config.DATEN / "leer"), timeout=300, shell=(sys.platform == "win32"))
+        except subprocess.TimeoutExpired:
+            sekunden += time.time() - t0
+            fehler = "timeout"
+            continue
+        sekunden += time.time() - t0
+        if r.returncode != 0:
+            fehler = f"exit {r.returncode}"
+            continue
+        try:
+            out = json.loads(r.stdout)
+        except json.JSONDecodeError:
+            fehler = "kein JSON"
+            continue
+        e, a = _tokens(out.get("usage") or {})
+        ein, aus, kosten = ein + e, aus + a, kosten + float(out.get("total_cost_usd") or 0)
+        so = out.get("structured_output")
+        if out.get("is_error") or not isinstance(so, dict) or not isinstance(so.get("mobilitaet"), bool):
+            fehler = "kein structured_output"
+            continue
+        unterthema = so.get("unterthema")
+        if unterthema not in (*config.UNTERTHEMEN, "keines"):
+            fehler = "unterthema ausserhalb der Liste"
+            continue
+        return Ergebnis(so["mobilitaet"], unterthema, ohne, None, round(sekunden, 2), ein, aus, kosten)
+    return Ergebnis(None, None, ohne, fehler, round(sekunden, 2), ein, aus, kosten)

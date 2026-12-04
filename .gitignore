@@ -1,0 +1,9 @@
+daten/
+roh/
+pdf/
+labels/
+.venv/
+.superpowers/
+__pycache__/
+.pytest_cache/
+*.pyc

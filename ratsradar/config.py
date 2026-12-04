@@ -1,0 +1,38 @@
+"""Feste Werte des Projekts. Aenderungen hier sind Entscheidungen, keine Stellschrauben."""
+from pathlib import Path
+
+WURZEL = Path(__file__).resolve().parent.parent
+
+# Modell fuer die Themenklasse, Aufruf ueber `claude -p` (Team-Konto, kein API-Schluessel)
+MODELL = "claude-sonnet-5-5"
+
+# Veroeffentlichungsschwelle fuer Precision und Recall (Punktwert am Test-Satz)
+SCHWELLE = 0.85
+
+# Unterthemen der Klasse Mobilitaet; Definitionen in codebuch.md
+UNTERTHEMEN = (
+    "radverkehr",
+    "fussverkehr",
+    "oepnv",
+    "strasse_kfz",
+    "parken",
+    "verkehrssicherheit",
+    "sonstige_mobilitaet",
+)
+
+# Hoechstens so viele Zeichen PDF-Text gehen ans Modell
+MAX_ZEICHEN = 12000
+
+# Einzige erlaubte Datenquelle
+OPARL_HOST = "oparl.dresden.de"
+OPARL_START = "https://oparl.dresden.de/bodies"
+
+# Zufallsstartwert der Stichprobe
+STARTWERT = 20261204
+
+DATEN = WURZEL / "daten"
+ROH = WURZEL / "roh"
+PDF = WURZEL / "pdf"
+LABELS = WURZEL / "labels"
+EXPORT = WURZEL / "export"
+DB_PFAD = DATEN / "ratsradar.sqlite"
