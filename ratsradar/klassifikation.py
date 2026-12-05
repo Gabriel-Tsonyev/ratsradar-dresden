@@ -2,6 +2,7 @@
 
 Ein Aufruf je Vorlage. Titel und Volltext gehen ueber stdin, nie als Argument.
 """
+import hashlib
 import json
 import subprocess
 import sys
@@ -20,12 +21,22 @@ SCHEMA = {
     "additionalProperties": False,
 }
 
-# Vorlaeufiger Systemtext; Aufgabe 6 leitet ihn aus codebuch.md ab.
-SYSTEM = (
-    "Du klassifizierst Vorlagen des Dresdner Stadtrats. Frage: Betrifft die Vorlage im Kern Mobilitaet "
-    "(Verkehr von Personen oder Guetern, Verkehrswege, Verkehrsmittel)? Antworte ausschliesslich im Schema. "
-    "Bei mobilitaet=false ist unterthema keines. Unterthemen: " + ", ".join(config.UNTERTHEMEN) + "."
-)
+def systemtext_aus_codebuch(pfad=config.WURZEL / "codebuch.md") -> str:
+    """Ganzes Codebuch als eine Zeile; dieselbe Fassung, nach der Gabriel labelt."""
+    zeilen = []
+    for z in pfad.read_text(encoding="utf-8").splitlines():
+        z = z.strip().lstrip("#").strip()
+        if z:
+            zeilen.append(z if z.endswith((".", ":", "?")) else z + ".")
+    codebuch = " ".join(zeilen).replace('"', "'").replace("%", " Prozent")
+    return ("Du klassifizierst Vorlagen des Dresdner Stadtrats nach dem folgenden Codebuch. "
+            "Antworte ausschliesslich im vorgegebenen Schema. Bei mobilitaet false ist unterthema keines. "
+            + codebuch)
+
+
+SYSTEM = systemtext_aus_codebuch()
+
+PROMPT_FASSUNG = hashlib.sha256((SYSTEM + json.dumps(SCHEMA, sort_keys=True)).encode("utf-8")).hexdigest()[:12]
 
 VERSUCHE = 2
 
