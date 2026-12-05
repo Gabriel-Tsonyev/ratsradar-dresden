@@ -1,7 +1,7 @@
 """Stapellauf der Klassifikation, wiederaufnehmbar.
 
 Aufruf: python -m ratsradar.lauf <entwicklung|test|alle>
-entwicklung/test: die Vorlagen dieses Satzes aus labels/stichprobe.csv; alle: Umfang und Zeitraum.
+entwicklung/test: die Vorlagen dieses Satzes aus labels/stichprobe_opus.csv; alle: Umfang und Zeitraum.
 """
 import argparse
 import csv
@@ -47,7 +47,7 @@ def klassifiziere_vorlagen(con, ids: list[str], prompt_fassung: str = PROMPT_FAS
 
 
 def ids_aus_labels(satz: str) -> list[str]:
-    with open(config.LABELS / "stichprobe.csv", encoding="utf-8-sig", newline="") as f:
+    with open(config.LABEL_DATEI, encoding="utf-8-sig", newline="") as f:
         return [z["oparl_id"] for z in csv.DictReader(f) if z["satz"] == satz]
 
 

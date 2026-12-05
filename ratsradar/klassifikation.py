@@ -60,10 +60,11 @@ def _pruefe_argument(text: str) -> str:
     return text
 
 
-def befehl(system: str = SYSTEM) -> list[str]:
+def befehl(system: str = SYSTEM, modell: str = config.MODELL, effort: str | None = None) -> list[str]:
+    zusatz = ["--effort", effort] if effort else []
     return [
         "claude", "-p",
-        "--model", config.MODELL,
+        "--model", modell, *zusatz,
         "--setting-sources", "",
         "--strict-mcp-config",
         "--tools", "",
@@ -90,9 +91,9 @@ def _tokens(usage: dict) -> tuple[int, int]:
 
 
 def klassifiziere(titel: str, vorlagentyp: str, volltext: str | None, *, lauf=subprocess.run,
-                  system: str = SYSTEM) -> Ergebnis:
+                  system: str = SYSTEM, modell: str = config.MODELL, effort: str | None = None) -> Ergebnis:
     ohne = not volltext
-    cmd = befehl(system)
+    cmd = befehl(system, modell, effort)
     text = eingabe(titel, vorlagentyp, volltext)
     config.DATEN.joinpath("leer").mkdir(parents=True, exist_ok=True)
     fehler = None

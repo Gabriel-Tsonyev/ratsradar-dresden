@@ -39,4 +39,8 @@ ROH = WURZEL / "roh"
 PDF = WURZEL / "pdf"
 LABELS = WURZEL / "labels"
 EXPORT = WURZEL / "export"
+
+# Referenz-Labels der Messung: von Opus 5.5, nicht von Hand (Gabriel, 05.12.2026)
+LABEL_DATEI = LABELS / "stichprobe_opus.csv"
+LABEL_QUELLE = "claude-opus-5-5, Effort high, nach codebuch.md (kein Mensch)"
 DB_PFAD = DATEN / "ratsradar.sqlite"

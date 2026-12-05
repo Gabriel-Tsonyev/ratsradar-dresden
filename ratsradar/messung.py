@@ -116,6 +116,7 @@ def messe_test(con, labelpfad: Path, zielpfad: Path, *, prompt_fassung: str | No
         "modell_name": config.MODELL,
         "prompt_fassung": prompt_fassung,
         "schwelle": config.SCHWELLE,
+        "label_quelle": config.LABEL_QUELLE,
         "titel_muster_staemme": list(TITEL_MUSTER),
         "fallzahl_test": a.pop("fallzahl"),
         **a,
@@ -133,9 +134,9 @@ def main() -> None:
     from .klassifikation import PROMPT_FASSUNG
     con = db.verbinde(config.DB_PFAD)
     if sys.argv[1:] == ["test"]:
-        r = messe_test(con, config.LABELS / "stichprobe.csv", config.EXPORT / "messung.json")
+        r = messe_test(con, config.LABEL_DATEI, config.EXPORT / "messung.json")
     else:
-        r = auswerten(con, lies_labels(config.LABELS / "stichprobe.csv", "entwicklung"), PROMPT_FASSUNG)
+        r = auswerten(con, lies_labels(config.LABEL_DATEI, "entwicklung"), PROMPT_FASSUNG)
         r["prompt_fassung"] = PROMPT_FASSUNG
     kurz = {k: r[k] for k in ("prompt_fassung", "befund_umfang", "modell_fehler", "fehlfaelle")}
     kurz["modell"] = {t: {k: r["modell"][t][k] for k in ("n", "tp", "fp", "fn", "tn", "precision", "recall")}
