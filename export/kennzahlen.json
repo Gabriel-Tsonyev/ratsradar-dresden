@@ -1,0 +1,64 @@
+{
+ "stand_datum": "2026-12-05",
+ "zeitraum": {
+  "von": "2024-01-01",
+  "bis": "2026-12-31"
+ },
+ "vorlagen_im_umfang": 3943,
+ "durchlaufzeit_tage": {
+  "gesamt": {
+   "n": 3872,
+   "median": 29.0,
+   "q1": 15.0,
+   "q3": 47.25
+  },
+  "mobilitaet": {
+   "n": 373,
+   "median": 20,
+   "q1": 14.0,
+   "q3": 37.0
+  },
+  "nicht_mobilitaet": {
+   "n": 3499,
+   "median": 30,
+   "q1": 15.0,
+   "q3": 48.0
+  }
+ },
+ "anteil_mit_vertagung": 0.0664,
+ "anteil_mit_vertagung_mobilitaet": 0.0895,
+ "ergebnisse": {
+  "beschlossen": 3632,
+  "abgelehnt": 123,
+  "sonstig": 117,
+  "offen": 71
+ },
+ "mobilitaet": {
+  "anzahl": 380,
+  "anteil_an_klassifizierten": 0.0964,
+  "unterthemen": {
+   "strasse_kfz": 133,
+   "fussverkehr": 69,
+   "oepnv": 61,
+   "verkehrssicherheit": 58,
+   "radverkehr": 26,
+   "parken": 19,
+   "sonstige_mobilitaet": 14
+  }
+ },
+ "anteil_ohne_volltext": 0.056,
+ "klassifiziert": 3943,
+ "klassifikation_fehler": 0,
+ "nicht_klassifiziert": 0,
+ "modell": {
+  "name": "claude-sonnet-5-5",
+  "aufrufe": 3943,
+  "summe_sekunden": 9184.1,
+  "mittel_sekunden": 2.33,
+  "summe_tokens_ein": 17237818,
+  "summe_tokens_aus": 374936,
+  "mittel_tokens_ein": 4372,
+  "summe_kosten_usd": 40.7191,
+  "mittel_kosten_usd": 0.01033
+ }
+}
