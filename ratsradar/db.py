@@ -14,16 +14,37 @@ create table if not exists abrufstand(liste text primary key, naechste_url text,
 """
 
 
+NEUE_SPALTEN = {"vorlage": [("volltext_url", "text"), ("volltext_quelle", "text")]}
+
+
 def verbinde(pfad) -> sqlite3.Connection:
     if str(pfad) != ":memory:":
         Path(pfad).parent.mkdir(parents=True, exist_ok=True)
     con = sqlite3.connect(str(pfad), timeout=120)
     con.executescript(SCHEMA)
+    for tabelle, spalten in NEUE_SPALTEN.items():
+        vorhanden = {r[1] for r in con.execute(f"pragma table_info({tabelle})")}
+        for name, typ in spalten:
+            if name not in vorhanden:
+                con.execute(f"alter table {tabelle} add column {name} {typ}")
+    con.commit()
     return con
 
 
+# Gabriel, Freigabepunkt 1 (05.12.2026): EILT-Vorlage gehoert dazu, Infovorlage nicht.
 def im_umfang(vorlagentyp: str | None) -> int:
-    return int(bool(vorlagentyp) and vorlagentyp.startswith(("Vorlage", "Antrag")))
+    return int(bool(vorlagentyp) and vorlagentyp.startswith(("Vorlage", "Antrag", "EILT-Vorlage")))
+
+
+def volltext(p: dict) -> tuple[str | None, str]:
+    """Hauptdatei, sonst erste PDF-Anlage (Gabriel, Freigabepunkt 1, 05.12.2026)."""
+    haupt = (p.get("mainFile") or {}).get("accessUrl")
+    if haupt:
+        return haupt, "haupt"
+    for a in p.get("auxiliaryFile") or []:
+        if a.get("accessUrl") and a.get("mimeType") == "application/pdf":
+            return a["accessUrl"], "anlage"
+    return None, "keine"
 
 
 def schreibe_vorlagen(con, seite: dict) -> int:
@@ -32,8 +53,11 @@ def schreibe_vorlagen(con, seite: dict) -> int:
         if p.get("deleted"):
             continue
         haupt = (p.get("mainFile") or {}).get("accessUrl")
-        con.execute("insert or replace into vorlage values (?,?,?,?,?,?)",
-                    (p["id"], p.get("date"), p.get("paperType"), p.get("name"), haupt, im_umfang(p.get("paperType"))))
+        url, quelle = volltext(p)
+        con.execute("insert or replace into vorlage (oparl_id, datum, vorlagentyp, titel, hauptdatei_url, im_umfang, "
+                    "volltext_url, volltext_quelle) values (?,?,?,?,?,?,?,?)",
+                    (p["id"], p.get("date"), p.get("paperType"), p.get("name"), haupt, im_umfang(p.get("paperType")),
+                     url, quelle))
         con.execute("delete from beratung where vorlage_id = ?", (p["id"],))
         for c in p.get("consultation") or []:
             gremien = c.get("organization") or [None]

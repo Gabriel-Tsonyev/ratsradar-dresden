@@ -27,6 +27,10 @@ MAX_ZEICHEN = 12000
 OPARL_HOST = "oparl.dresden.de"
 OPARL_START = "https://oparl.dresden.de/bodies"
 
+# Zeitraum der Auswertung nach Vorlagendatum (Gabriel, Freigabepunkt 1, 05.12.2026)
+ZEITRAUM_VON = "2024-01-01"
+ZEITRAUM_BIS = "2026-12-31"
+
 # Zufallsstartwert der Stichprobe
 STARTWERT = 20261204
 

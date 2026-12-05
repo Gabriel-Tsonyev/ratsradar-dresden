@@ -37,6 +37,36 @@ def test_umfang_nach_vorlagentyp(con):
     assert [r[0] for r in con.execute("select im_umfang from vorlage order by rowid")] == [1, 1, 0]
 
 
+def test_eilt_vorlage_im_umfang_infovorlage_nicht(con):
+    schreibe_vorlagen(con, {"data": [vorlage("EILT-Vorlage"), vorlage("Infovorlage"), vorlage("Petition")]})
+    assert [r[0] for r in con.execute("select im_umfang from vorlage order by rowid")] == [1, 0, 0]
+
+
+def test_erste_pdf_anlage_wenn_keine_hauptdatei(con):
+    p = vorlage("Vorlage")
+    p["auxiliaryFile"] = [{"accessUrl": "https://oparl.dresden.de/files/7", "mimeType": "image/png"},
+                          {"accessUrl": "https://oparl.dresden.de/files/8", "mimeType": "application/pdf"},
+                          {"accessUrl": "https://oparl.dresden.de/files/9", "mimeType": "application/pdf"}]
+    q = vorlage("Vorlage")
+    q["mainFile"] = {"accessUrl": "https://oparl.dresden.de/files/1", "mimeType": "application/pdf"}
+    q["auxiliaryFile"] = p["auxiliaryFile"]
+    r = vorlage("Vorlage")
+    schreibe_vorlagen(con, {"data": [p, q, r]})
+    assert con.execute("select volltext_url, volltext_quelle from vorlage order by rowid").fetchall() == [
+        ("https://oparl.dresden.de/files/8", "anlage"), ("https://oparl.dresden.de/files/1", "haupt"), (None, "keine")]
+
+
+def test_alte_datenbank_bekommt_neue_spalten(tmp_path):
+    import sqlite3
+    alt = sqlite3.connect(tmp_path / "a.sqlite")
+    alt.execute("create table vorlage(oparl_id text primary key, datum text, vorlagentyp text, titel text, hauptdatei_url text, im_umfang integer)")
+    alt.commit()
+    alt.close()
+    con = verbinde(tmp_path / "a.sqlite")
+    spalten = {r[1] for r in con.execute("pragma table_info(vorlage)")}
+    assert {"volltext_url", "volltext_quelle"} <= spalten
+
+
 def test_hauptdatei_wird_uebernommen(con):
     schreibe_vorlagen(con, SEITE1)
     n = con.execute("select count(*) from vorlage where hauptdatei_url is not null").fetchone()[0]
