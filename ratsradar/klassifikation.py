@@ -22,7 +22,7 @@ SCHEMA = {
 }
 
 def systemtext_aus_codebuch(pfad=config.WURZEL / "codebuch.md") -> str:
-    """Ganzes Codebuch als eine Zeile; dieselbe Fassung, nach der Gabriel labelt."""
+    """Ganzes Codebuch als eine Zeile; dieselbe Fassung, nach der die Referenz-Labels entstanden."""
     zeilen = []
     for z in pfad.read_text(encoding="utf-8").splitlines():
         z = z.strip().lstrip("#").strip()
@@ -31,8 +31,15 @@ def systemtext_aus_codebuch(pfad=config.WURZEL / "codebuch.md") -> str:
     codebuch = " ".join(zeilen).replace('"', "'").replace("%", " Prozent")
     return ("Du klassifizierst Vorlagen des Dresdner Stadtrats nach dem folgenden Codebuch. "
             "Antworte ausschliesslich im vorgegebenen Schema. Bei mobilitaet false ist unterthema keines. "
-            + codebuch)
+            + codebuch + HINWEISE)
 
+
+# Entwicklungsrunde (daten/entwicklung.md): Hinweise zur Anwendung des Codebuchs, keine neue Regel.
+# Fassung 2: Verfahrensform zaehlt nicht, nur der Gegenstand (4 Fehlfaelle in Fassung 1 waren Vergabe,
+# Foerderung, Widerspruch und Konzept mit Verkehrsgegenstand).
+HINWEISE = (" Hinweis zur Anwendung: Massgeblich ist der Gegenstand, nicht die Verfahrensart. Auch eine Vergabe, "
+            "eine Foerderung, ein Widerspruch, ein Konzept oder eine Finanzierung ist Mobilitaet, wenn ihr Gegenstand "
+            "eine Verkehrsanlage, ein Verkehrsangebot, Verkehrsmaterial oder Verkehrssicherheit ist.")
 
 SYSTEM = systemtext_aus_codebuch()
 
