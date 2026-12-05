@@ -1,0 +1,99 @@
+"""Oeffentliche Tabelle je Vorlage und Kennzahlen. Keine Titel, keine Texte, keine Namen.
+
+Aufruf: python -m ratsradar.export <stand_datum JJJJ-MM-TT>  -> export/vorlagen.csv, export/kennzahlen.json
+"""
+import csv
+import json
+import statistics
+import sys
+from collections import Counter
+from pathlib import Path
+
+from . import config, db
+from .kennzahlen import je_vorlage
+
+SPALTEN = ["oparl_id", "datum", "vorlagentyp", "mobilitaet", "unterthema", "ohne_volltext",
+           "durchlaufzeit_tage", "anzahl_gremien", "vertagungen", "ergebnis"]
+
+
+def _verteilung(werte: list[int]) -> dict:
+    if not werte:
+        return {"n": 0, "median": None, "q1": None, "q3": None}
+    q = statistics.quantiles(werte, n=4, method="inclusive") if len(werte) > 1 else [werte[0]] * 3
+    return {"n": len(werte), "median": statistics.median(werte), "q1": q[0], "q3": q[2]}
+
+
+def zeilen(con) -> list[dict]:
+    vorlagen = con.execute("""
+        select v.oparl_id, v.datum, v.vorlagentyp, k.mobilitaet, k.unterthema, k.ohne_volltext, k.fehler,
+               k.sekunden, k.tokens_ein, k.tokens_aus, k.kosten_usd, k.vorlage_id is not null
+        from vorlage v left join klasse k on k.vorlage_id = v.oparl_id
+        where v.im_umfang = 1 and v.datum between ? and ? order by v.datum, v.oparl_id""",
+                           (config.ZEITRAUM_VON, config.ZEITRAUM_BIS)).fetchall()
+    beratungen: dict[str, list[dict]] = {}
+    for vid, beginn, gremium, rolle, ergebnis in con.execute("""
+            select b.vorlage_id, s.beginn, b.gremium_id, b.rolle, t.ergebnis from beratung b
+            left join top t on t.oparl_id = b.top_id left join sitzung s on s.oparl_id = b.sitzung_id"""):
+        beratungen.setdefault(vid, []).append({"beginn": beginn, "gremium_id": gremium, "rolle": rolle, "ergebnis": ergebnis})
+    aus = []
+    for (vid, datum, typ, mob, ut, ohne, fehler, sek, tin, tout, kosten, klassifiziert) in vorlagen:
+        k = je_vorlage(datum, beratungen.get(vid, []))
+        aus.append({"oparl_id": vid, "datum": datum, "vorlagentyp": typ,
+                    "mobilitaet": "" if mob is None or fehler else mob, "unterthema": "" if fehler else (ut or ""),
+                    "ohne_volltext": "" if ohne is None else ohne, **k,
+                    "_fehler": bool(fehler), "_klassifiziert": bool(klassifiziert),
+                    "_sek": sek, "_tin": tin, "_tout": tout, "_kosten": kosten})
+    return aus
+
+
+def kennzahlen(z: list[dict], stand_datum: str) -> dict:
+    klass = [x for x in z if x["_klassifiziert"] and not x["_fehler"]]
+    mob = [x for x in klass if x["mobilitaet"] == 1]
+    lauf = [x for x in z if x["_klassifiziert"]]
+    n = len(z)
+    return {
+        "stand_datum": stand_datum,
+        "zeitraum": {"von": config.ZEITRAUM_VON, "bis": config.ZEITRAUM_BIS},
+        "vorlagen_im_umfang": n,
+        "durchlaufzeit_tage": {
+            "gesamt": _verteilung([x["durchlaufzeit_tage"] for x in z if x["durchlaufzeit_tage"] is not None]),
+            "mobilitaet": _verteilung([x["durchlaufzeit_tage"] for x in mob if x["durchlaufzeit_tage"] is not None]),
+            "nicht_mobilitaet": _verteilung([x["durchlaufzeit_tage"] for x in klass
+                                             if x["mobilitaet"] == 0 and x["durchlaufzeit_tage"] is not None]),
+        },
+        "anteil_mit_vertagung": round(sum(x["vertagungen"] > 0 for x in z) / n, 4) if n else None,
+        "anteil_mit_vertagung_mobilitaet": round(sum(x["vertagungen"] > 0 for x in mob) / len(mob), 4) if mob else None,
+        "ergebnisse": dict(Counter(x["ergebnis"] for x in z).most_common()),
+        "mobilitaet": {"anzahl": len(mob), "anteil_an_klassifizierten": round(len(mob) / len(klass), 4) if klass else None,
+                       "unterthemen": dict(Counter(x["unterthema"] for x in mob).most_common())},
+        "anteil_ohne_volltext": round(sum(x["ohne_volltext"] == 1 for x in lauf) / len(lauf), 4) if lauf else None,
+        "klassifiziert": len(klass),
+        "klassifikation_fehler": sum(x["_fehler"] for x in z),
+        "nicht_klassifiziert": sum(not x["_klassifiziert"] for x in z),
+        "modell": {
+            "name": config.MODELL,
+            "aufrufe": len(lauf),
+            "summe_sekunden": round(sum(x["_sek"] or 0 for x in lauf), 1),
+            "mittel_sekunden": round(sum(x["_sek"] or 0 for x in lauf) / len(lauf), 2) if lauf else None,
+            "summe_tokens_ein": sum(x["_tin"] or 0 for x in lauf),
+            "summe_tokens_aus": sum(x["_tout"] or 0 for x in lauf),
+            "mittel_tokens_ein": round(sum(x["_tin"] or 0 for x in lauf) / len(lauf)) if lauf else None,
+            "summe_kosten_usd": round(sum(x["_kosten"] or 0 for x in lauf), 4),
+            "mittel_kosten_usd": round(sum(x["_kosten"] or 0 for x in lauf) / len(lauf), 5) if lauf else None,
+        },
+    }
+
+
+def schreibe(con, ordner: Path, stand_datum: str) -> None:
+    ordner.mkdir(parents=True, exist_ok=True)
+    z = zeilen(con)
+    with open(ordner / "vorlagen.csv", "w", encoding="utf-8", newline="") as f:
+        w = csv.DictWriter(f, fieldnames=SPALTEN, extrasaction="ignore", lineterminator="\n")
+        w.writeheader()
+        w.writerows(z)
+    (ordner / "kennzahlen.json").write_text(json.dumps(kennzahlen(z, stand_datum), ensure_ascii=False, indent=1),
+                                           encoding="utf-8")
+
+
+if __name__ == "__main__":
+    schreibe(db.verbinde(config.DB_PFAD), config.EXPORT, sys.argv[1])

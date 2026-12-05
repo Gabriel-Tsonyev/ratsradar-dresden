@@ -1,0 +1,83 @@
+import csv
+import json
+
+import pytest
+
+from ratsradar.db import schreibe_klasse, schreibe_sitzungen, schreibe_tops, schreibe_vorlagen, verbinde
+from ratsradar.export import schreibe
+from ratsradar.klassifikation import Ergebnis
+
+O = "https://oparl.dresden.de"
+
+
+def vorlage(i, datum="2025-01-01", typ="Vorlage"):
+    return {"id": f"{O}/papers/{i}", "name": "GEHEIMER_TITEL_MARKER", "date": datum, "paperType": typ,
+            "consultation": [{"agendaItem": f"{O}/agendaitems/{i}", "meeting": f"{O}/meetings/{i}",
+                              "organization": [f"{O}/organizations/1"], "role": "x"}]}
+
+
+def basis(n=4):
+    con = verbinde(":memory:")
+    schreibe_vorlagen(con, {"data": [vorlage(i) for i in range(n)] + [vorlage(99, "2020-01-01"), vorlage(98, typ="Petition")]})
+    schreibe_tops(con, {"data": [{"id": f"{O}/agendaitems/{i}", "meeting": f"{O}/meetings/{i}",
+                                  "result": "Zustimmung" if i % 2 == 0 else "Vertagung"} for i in range(n)]})
+    schreibe_sitzungen(con, {"data": [{"id": f"{O}/meetings/{i}", "start": f"2025-01-{11 + i}T17:00:00+01:00",
+                                       "organization": [f"{O}/organizations/1"]} for i in range(n)]})
+    return con
+
+
+@pytest.fixture
+def con_voll():
+    con = basis()
+    for i in range(4):
+        schreibe_klasse(con, f"{O}/papers/{i}", Ergebnis(i < 2, "oepnv" if i < 2 else "keines", i == 3, None, 2.0, 1000, 80, 0.01),
+                        None, "F")
+    return con
+
+
+@pytest.fixture
+def con_mit_fehlern():
+    con = basis()
+    for i in range(4):
+        fehler = "exit 1" if i < 2 else None
+        schreibe_klasse(con, f"{O}/papers/{i}", Ergebnis(None if fehler else False, None if fehler else "keines", False,
+                                                         fehler, 2.0, 1000, 80, 0.01), None, "F")
+    return con
+
+
+def test_spalten_sind_genau_die_erlaubten(tmp_path, con_voll):
+    schreibe(con_voll, tmp_path, "2026-12-13")
+    kopf = (tmp_path / "vorlagen.csv").read_text(encoding="utf-8").splitlines()[0]
+    assert kopf == "oparl_id,datum,vorlagentyp,mobilitaet,unterthema,ohne_volltext,durchlaufzeit_tage,anzahl_gremien,vertagungen,ergebnis"
+
+
+def test_kein_titel_im_export(tmp_path, con_voll):
+    schreibe(con_voll, tmp_path, "2026-12-13")
+    assert "GEHEIMER_TITEL_MARKER" not in (tmp_path / "vorlagen.csv").read_text(encoding="utf-8")
+    assert "GEHEIMER_TITEL_MARKER" not in (tmp_path / "kennzahlen.json").read_text(encoding="utf-8")
+
+
+def test_fehler_zeilen_werden_gezaehlt_nicht_versteckt(tmp_path, con_mit_fehlern):
+    schreibe(con_mit_fehlern, tmp_path, "2026-12-13")
+    k = json.loads((tmp_path / "kennzahlen.json").read_text(encoding="utf-8"))
+    assert k["klassifikation_fehler"] == 2 and k["stand_datum"] == "2026-12-13"
+    zeilen = list(csv.DictReader(open(tmp_path / "vorlagen.csv", encoding="utf-8")))
+    assert sorted(z["mobilitaet"] for z in zeilen) == ["", "", "0", "0"]
+
+
+def test_nur_umfang_und_zeitraum(tmp_path, con_voll):
+    schreibe(con_voll, tmp_path, "2026-12-13")
+    k = json.loads((tmp_path / "kennzahlen.json").read_text(encoding="utf-8"))
+    assert k["vorlagen_im_umfang"] == 4
+    assert len((tmp_path / "vorlagen.csv").read_text(encoding="utf-8").splitlines()) == 5
+
+
+def test_kennzahlen_werte(tmp_path, con_voll):
+    schreibe(con_voll, tmp_path, "2026-12-13")
+    k = json.loads((tmp_path / "kennzahlen.json").read_text(encoding="utf-8"))
+    # Vorlagen 0 und 2 beschlossen am 11. und 13.01. (10 und 12 Tage), 1 und 3 nur vertagt
+    assert k["durchlaufzeit_tage"]["gesamt"]["n"] == 2 and k["durchlaufzeit_tage"]["gesamt"]["median"] == 11
+    assert k["ergebnisse"] == {"beschlossen": 2, "offen": 2}
+    assert k["anteil_mit_vertagung"] == 0.5
+    assert k["mobilitaet"]["anzahl"] == 2 and k["anteil_ohne_volltext"] == 0.25
+    assert k["modell"]["summe_tokens_ein"] == 4000 and k["modell"]["mittel_sekunden"] == 2.0
