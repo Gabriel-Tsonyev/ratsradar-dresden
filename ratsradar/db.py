@@ -11,6 +11,9 @@ create index if not exists beratung_vorlage on beratung(vorlage_id);
 create table if not exists top(oparl_id text primary key, sitzung_id text, ergebnis text);
 create table if not exists sitzung(oparl_id text primary key, beginn text, gremium_id text);
 create table if not exists abrufstand(liste text primary key, naechste_url text, stand text);
+create table if not exists klasse(
+  vorlage_id text primary key, mobilitaet integer, unterthema text, ohne_volltext integer, kennzeichen text,
+  fehler text, prompt_fassung text, sekunden real, tokens_ein integer, tokens_aus integer, kosten_usd real);
 """
 
 
@@ -85,6 +88,15 @@ def schreibe_sitzungen(con, seite: dict) -> int:
         n += 1
     con.commit()
     return n
+
+
+def schreibe_klasse(con, vorlage_id: str, ergebnis, kennzeichen: str | None, prompt_fassung: str) -> None:
+    e = ergebnis
+    mob = None if e.mobilitaet is None else int(e.mobilitaet)
+    con.execute("insert or replace into klasse values (?,?,?,?,?,?,?,?,?,?,?)",
+                (vorlage_id, mob, e.unterthema, int(e.ohne_volltext), kennzeichen, e.fehler, prompt_fassung,
+                 e.sekunden, e.tokens_ein, e.tokens_aus, e.kosten_usd))
+    con.commit()
 
 
 def merke_stand(con, liste: str, naechste_url: str | None, stand: str) -> None:
