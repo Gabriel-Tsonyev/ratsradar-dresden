@@ -1,6 +1,6 @@
 # Codebuch Themenklasse Mobilität
 
-Fassung 1, Entwurf vom 05.12.2026. Gilt gleich für das Labeln von Hand und für den Systemtext des Modells.
+Fassung 1, freigegeben am 05.12.2026. Gilt gleich für das Labeln von Hand und für den Systemtext des Modells.
 
 ## Frage
 
