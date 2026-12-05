@@ -1,0 +1,38 @@
+from ratsradar.kennzahlen import ERGEBNIS_KLASSE, je_vorlage
+
+B1 = {"beginn": "2026-10-20T16:00:00+02:00", "gremium_id": "g1", "rolle": "beschließend", "ergebnis": "Vertagung"}
+B2 = {"beginn": "2026-11-12T16:00:00+01:00", "gremium_id": "g2", "rolle": "beschließend", "ergebnis": "Zustimmung"}
+
+
+def test_durchlaufzeit_bis_letztem_ergebnis():
+    assert je_vorlage("2026-10-01", [B1, B2]) == {"durchlaufzeit_tage": 42, "anzahl_gremien": 2, "vertagungen": 1, "ergebnis": "beschlossen"}
+
+
+def test_nur_vertagt_ist_offen():
+    k = je_vorlage("2026-10-01", [B1])
+    assert (k["durchlaufzeit_tage"], k["ergebnis"], k["vertagungen"]) == (None, "offen", 1)
+
+
+def test_ohne_beratung_ist_offen():
+    assert je_vorlage("2026-10-01", []) == {"durchlaufzeit_tage": None, "anzahl_gremien": 0, "vertagungen": 0, "ergebnis": "offen"}
+
+
+def test_unbekanntes_ergebnis_bleibt_sichtbar():
+    assert je_vorlage("2026-10-01", [{**B2, "ergebnis": "Kenntnisnahme mit Auflage"}])["ergebnis"] == "unbekannt"
+
+
+def test_reihenfolge_der_eingabe_ist_egal():
+    assert je_vorlage("2026-10-01", [B2, B1]) == je_vorlage("2026-10-01", [B1, B2])
+
+
+def test_leeres_ergebnis_und_fehlender_beginn_stuerzen_nicht_ab():
+    k = je_vorlage("2026-10-01", [{**B2, "ergebnis": None}, {**B2, "beginn": None, "gremium_id": "g3"}])
+    assert k["ergebnis"] == "offen" and k["durchlaufzeit_tage"] is None and k["anzahl_gremien"] == 2
+
+
+def test_klassen_der_haeufigsten_werte():
+    assert ERGEBNIS_KLASSE["Zustimmung mit Änderung"] == "beschlossen"
+    assert ERGEBNIS_KLASSE["Ablehnung"] == "abgelehnt"
+    assert ERGEBNIS_KLASSE["Vertagung nach 22 Uhr"] == "vertagt"
+    assert ERGEBNIS_KLASSE["zur Kenntnis genommen"] == "sonstig"
+    assert set(ERGEBNIS_KLASSE.values()) == {"beschlossen", "abgelehnt", "vertagt", "sonstig"}
