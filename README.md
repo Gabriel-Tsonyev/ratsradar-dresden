@@ -27,7 +27,7 @@ Gemessen am zurückgehaltenen Test-Satz (n = 70, davon 30 Mobilität laut Refere
 | Sprachmodell (`claude-sonnet-5-5`, ein Aufruf je Vorlage) | 1,00 (0,88 bis 1,00) | 0,97 (0,83 bis 0,99) |
 | Titel-Muster ohne Sprachmodell (zehn Wortstämme) | 0,80 (0,64 bis 0,90) | 0,93 (0,79 bis 0,98) |
 
-**Referenz:** Die Referenz-Labels stammen von Claude Opus 5.5 (Effort high) nach demselben Codebuch ([codebuch.md](codebuch.md)) und aus demselben Material. Das sind keine menschlichen Labels. Die Zahlen sind deshalb eine Übereinstimmung zweier Modelle derselben Familie, keine Trefferquote gegen menschliches Urteil. Die Veröffentlichungsschwelle (Precision und Recall je mindestens 0,85 als Punktwert) ist für diese Übereinstimmung erreicht.
+**Referenz:** Die Referenz-Labels stammen von Claude Opus 5.5 (Effort high) nach dem Codebuch ([codebuch.md](codebuch.md)) und aus demselben Material, mit dem Systemtext Fassung 1. Das sind keine menschlichen Labels. Der Systemtext der Klassifikation wurde danach an den 30 Entwicklungs-Vorlagen einmal auf die Referenz hin abgestimmt (Fassung 2: ein Hinweis, dass Vergaben, Förderungen, Widersprüche und Konzepte mit Verkehrsgegenstand zur Mobilität zählen) und erst dann am Test-Satz gemessen. Precision und Recall sind ungewichtet über die geschichtete Stichprobe gerechnet und damit nicht auf alle Vorlagen hochrechenbar. Die Zahlen sind deshalb eine Übereinstimmung zweier Modelle derselben Familie, keine Trefferquote gegen menschliches Urteil. Die Veröffentlichungsschwelle (Precision und Recall je mindestens 0,85 als Punktwert) ist für diese Übereinstimmung erreicht.
 
 ## Aufbau
 

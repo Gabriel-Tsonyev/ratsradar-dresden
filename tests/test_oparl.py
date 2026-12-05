@@ -68,6 +68,17 @@ def test_fremder_host_wird_abgelehnt():
         hole_json("https://ratsinfo.dresden.de/x", oeffne=mache_spion(), pause_s=0)
 
 
+def test_personen_endpunkte_in_dresdner_url_form_werden_abgelehnt():
+    for pfad in ("bodies/0001/persons/1", "bodies/0001/people", "bodies/0001/memberships/2", "bodies/0001/person"):
+        with pytest.raises(ValueError):
+            hole_json(f"https://oparl.dresden.de/{pfad}", oeffne=mache_spion(), pause_s=0)
+
+
+def test_normale_listen_bleiben_erlaubt():
+    for pfad in ("bodies/0001/papers?page=2", "bodies/0001/agendaitems", "bodies/0001/meetings"):
+        hole_json(f"https://oparl.dresden.de/{pfad}", oeffne=mache_spion(), pause_s=0)
+
+
 def test_personen_endpunkte_werden_abgelehnt():
     for pfad in ("person", "membership"):
         with pytest.raises(ValueError):

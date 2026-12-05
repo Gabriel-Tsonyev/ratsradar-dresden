@@ -56,3 +56,9 @@ def test_readme_ohne_agent_etikett_und_ohne_gedankenstriche():
 def test_readme_nennt_referenz_offen():
     seite = README.read_text(encoding="utf-8")
     assert "Opus 5.5" in seite and "keine menschlichen Labels" in seite
+
+
+def test_readme_legt_abstimmung_auf_referenz_und_gewichtung_offen():
+    seite = README.read_text(encoding="utf-8")
+    assert "Fassung 1" in seite and "auf die Referenz hin abgestimmt" in seite
+    assert "ungewichtet" in seite and "nicht auf alle Vorlagen hochrechenbar" in seite

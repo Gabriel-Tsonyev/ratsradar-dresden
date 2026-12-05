@@ -26,7 +26,7 @@ def _verteilung(werte: list[int]) -> dict:
 def zeilen(con) -> list[dict]:
     vorlagen = con.execute("""
         select v.oparl_id, v.datum, v.vorlagentyp, k.mobilitaet, k.unterthema, k.ohne_volltext, k.fehler,
-               k.sekunden, k.tokens_ein, k.tokens_aus, k.kosten_usd, k.vorlage_id is not null
+               k.sekunden, k.tokens_ein, k.tokens_aus, k.kosten_usd, k.vorlage_id is not null, k.kennzeichen
         from vorlage v left join klasse k on k.vorlage_id = v.oparl_id
         where v.im_umfang = 1 and v.datum between ? and ? order by v.datum, v.oparl_id""",
                            (config.ZEITRAUM_VON, config.ZEITRAUM_BIS)).fetchall()
@@ -36,13 +36,13 @@ def zeilen(con) -> list[dict]:
             left join top t on t.oparl_id = b.top_id left join sitzung s on s.oparl_id = b.sitzung_id"""):
         beratungen.setdefault(vid, []).append({"beginn": beginn, "gremium_id": gremium, "rolle": rolle, "ergebnis": ergebnis})
     aus = []
-    for (vid, datum, typ, mob, ut, ohne, fehler, sek, tin, tout, kosten, klassifiziert) in vorlagen:
+    for (vid, datum, typ, mob, ut, ohne, fehler, sek, tin, tout, kosten, klassifiziert, kennzeichen) in vorlagen:
         k = je_vorlage(datum, beratungen.get(vid, []))
         aus.append({"oparl_id": vid, "datum": datum, "vorlagentyp": typ,
                     "mobilitaet": "" if mob is None or fehler else mob, "unterthema": "" if fehler else (ut or ""),
                     "ohne_volltext": "" if ohne is None else ohne, **k,
                     "_fehler": bool(fehler), "_klassifiziert": bool(klassifiziert),
-                    "_sek": sek, "_tin": tin, "_tout": tout, "_kosten": kosten})
+                    "_sek": sek, "_tin": tin, "_tout": tout, "_kosten": kosten, "_kennzeichen": kennzeichen or "text"})
     return aus
 
 
@@ -82,6 +82,7 @@ def kennzahlen(z: list[dict], stand_datum: str) -> dict:
         "ergebnisse": dict(Counter(x["ergebnis"] for x in z).most_common()),
         "mobilitaet": {"anzahl": len(mob), "anteil_an_klassifizierten": round(len(mob) / len(klass), 4) if klass else None,
                        "unterthemen": dict(Counter(x["unterthema"] for x in mob).most_common())},
+        "volltext_kennzeichen": dict(Counter(x["_kennzeichen"] for x in lauf).most_common()),
         "anteil_ohne_volltext": round(sum(x["ohne_volltext"] == 1 for x in lauf) / len(lauf), 4) if lauf else None,
         "klassifiziert": len(klass),
         "klassifikation_fehler": sum(x["_fehler"] for x in z),

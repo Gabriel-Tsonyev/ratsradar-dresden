@@ -43,6 +43,22 @@ def test_neue_fassung_klassifiziert_neu(con):
     assert ok.n == 8
 
 
+def test_pdf_abruffehler_wird_beim_naechsten_lauf_wiederholt(con, monkeypatch):
+    import urllib.error
+
+    from ratsradar import lauf
+
+    def kaputter_abruf(*a, **k):
+        raise urllib.error.URLError("weg")
+    monkeypatch.setattr(lauf.pdftext, "lade", kaputter_abruf)
+    con.execute("update vorlage set volltext_url = 'https://oparl.dresden.de/files/1'")
+    ok.n = 0
+    klassifiziere_vorlagen(con, ids(con), "F1", klassifiziere=ok)
+    klassifiziere_vorlagen(con, ids(con), "F1", klassifiziere=ok)
+    assert ok.n == 8
+    assert {r[0] for r in con.execute("select kennzeichen from klasse")} == {"abruf_URLError"}
+
+
 def test_fehler_stoppt_den_lauf_und_wird_gespeichert(con):
     kaputt.n = 0
     with pytest.raises(ModellGestoppt):

@@ -22,7 +22,7 @@ SCHEMA = {
 }
 
 def systemtext_aus_codebuch(pfad=config.WURZEL / "codebuch.md") -> str:
-    """Ganzes Codebuch als eine Zeile; dieselbe Fassung, nach der die Referenz-Labels entstanden."""
+    """Ganzes Codebuch als eine Zeile. Die Referenz-Labels entstanden mit diesem Text ohne HINWEISE (Fassung 1)."""
     zeilen = []
     for z in pfad.read_text(encoding="utf-8").splitlines():
         z = z.strip().lstrip("#").strip()

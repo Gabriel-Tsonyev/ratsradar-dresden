@@ -22,9 +22,9 @@ def _pruefe_url(url: str) -> str:
     teile = urllib.parse.urlsplit(url)
     if teile.hostname != config.OPARL_HOST:
         raise ValueError(f"nur {config.OPARL_HOST} erlaubt, nicht {teile.hostname}")
-    erstes = teile.path.strip("/").split("/")[0].lower()
-    if erstes.rstrip("s") in GESPERRTE_PFADE:
-        raise ValueError(f"Endpunkt {erstes} wird nie abgerufen")
+    for segment in teile.path.lower().split("/"):
+        if segment.rstrip("s") in GESPERRTE_PFADE or segment == "people":
+            raise ValueError(f"Endpunkt {segment} wird nie abgerufen")
     return url
 
 

@@ -30,7 +30,8 @@ def _volltext(oparl_id: str, url: str | None) -> tuple[str | None, str | None]:
 def klassifiziere_vorlagen(con, ids: list[str], prompt_fassung: str = PROMPT_FASSUNG, *,
                            klassifiziere=_klassifiziere) -> dict:
     fertig = {r[0] for r in con.execute(
-        "select vorlage_id from klasse where prompt_fassung = ? and fehler is null", (prompt_fassung,))}
+        "select vorlage_id from klasse where prompt_fassung = ? and fehler is null "
+        "and coalesce(kennzeichen, '') not like 'abruf_%'", (prompt_fassung,))}
     offen = [i for i in ids if i not in fertig]
     t0 = time.time()
     for n, vid in enumerate(offen, 1):

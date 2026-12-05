@@ -81,6 +81,13 @@ def test_durchlaufzeit_je_gruppe(tmp_path, con_voll):
     assert g["Antrag"]["mobilitaet"]["n"] == 0
 
 
+def test_kennzeichen_werden_gezaehlt(tmp_path, con_voll):
+    con_voll.execute("update klasse set kennzeichen = 'pdf_ohne_text' where vorlage_id like '%/3'")
+    schreibe(con_voll, tmp_path, "2026-12-13")
+    k = json.loads((tmp_path / "kennzahlen.json").read_text(encoding="utf-8"))
+    assert k["volltext_kennzeichen"] == {"text": 3, "pdf_ohne_text": 1}
+
+
 def test_kennzahlen_werte(tmp_path, con_voll):
     schreibe(con_voll, tmp_path, "2026-12-13")
     k = json.loads((tmp_path / "kennzahlen.json").read_text(encoding="utf-8"))

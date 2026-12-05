@@ -90,6 +90,12 @@
    "sonstige_mobilitaet": 14
   }
  },
+ "volltext_kennzeichen": {
+  "text": 3722,
+  "pdf_ohne_text": 195,
+  "keine_datei": 15,
+  "pdf_defekt": 11
+ },
  "anteil_ohne_volltext": 0.056,
  "klassifiziert": 3943,
  "klassifikation_fehler": 0,
