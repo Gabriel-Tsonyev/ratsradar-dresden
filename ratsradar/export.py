@@ -46,6 +46,21 @@ def zeilen(con) -> list[dict]:
     return aus
 
 
+def gruppe(vorlagentyp: str) -> str:
+    if vorlagentyp in ("Vorlage VOB", "Vorlage VOL"):
+        return "Vergabe (VOB/VOL)"
+    return "Antrag" if vorlagentyp.startswith("Antrag") else "sonstige Vorlage"
+
+
+def _je_gruppe(klass: list[dict]) -> dict:
+    aus = {}
+    for g in ("Vergabe (VOB/VOL)", "sonstige Vorlage", "Antrag"):
+        teil = [x for x in klass if gruppe(x["vorlagentyp"]) == g and x["durchlaufzeit_tage"] is not None]
+        aus[g] = {"mobilitaet": _verteilung([x["durchlaufzeit_tage"] for x in teil if x["mobilitaet"] == 1]),
+                  "nicht_mobilitaet": _verteilung([x["durchlaufzeit_tage"] for x in teil if x["mobilitaet"] == 0])}
+    return aus
+
+
 def kennzahlen(z: list[dict], stand_datum: str) -> dict:
     klass = [x for x in z if x["_klassifiziert"] and not x["_fehler"]]
     mob = [x for x in klass if x["mobilitaet"] == 1]
@@ -61,6 +76,7 @@ def kennzahlen(z: list[dict], stand_datum: str) -> dict:
             "nicht_mobilitaet": _verteilung([x["durchlaufzeit_tage"] for x in klass
                                              if x["mobilitaet"] == 0 and x["durchlaufzeit_tage"] is not None]),
         },
+        "durchlaufzeit_je_gruppe": _je_gruppe(klass),
         "anteil_mit_vertagung": round(sum(x["vertagungen"] > 0 for x in z) / n, 4) if n else None,
         "anteil_mit_vertagung_mobilitaet": round(sum(x["vertagungen"] > 0 for x in mob) / len(mob), 4) if mob else None,
         "ergebnisse": dict(Counter(x["ergebnis"] for x in z).most_common()),

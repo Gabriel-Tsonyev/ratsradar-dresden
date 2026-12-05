@@ -1,0 +1,82 @@
+# Ratsradar Dresden
+
+**English summary.** Ratsradar analyses 3.943 council papers (Vorlagen and Anträge, 2024 to 2026) of the City of Dresden from the open OParl interface. Deliberation metrics come from structured fields without a language model; a topic label "mobility" comes from one structured `claude -p` call per paper, checked on a held-out test set of 70 papers against reference labels from a second model. Finding: mobility papers pass the council faster, median 20 days versus 30 days for all other papers (data as of 2026-12-05).
+
+## Befund
+
+**Vorlagen zur Mobilität laufen schneller durch den Dresdner Stadtrat.** Von der Vorlage bis zur abschließenden Beratung vergehen im Median 20 Tage (n = 373), bei allen übrigen Vorlagen 30 Tage (n = 3.499). Zeitraum 2024 bis 2026, Datenstand 2026-12-05.
+
+Der Abstand bleibt innerhalb der Vorlagentypen bestehen, außer bei Vergaben:
+
+| Gruppe | Mobilität, Median Tage | übrige, Median Tage |
+|---|---|---|
+| sonstige Vorlage | 25 | 33 |
+| Antrag | 41 | 69 |
+| Vergabe (VOB/VOL) | 14 | 15 |
+
+Der Befund beschreibt, er erklärt nicht. Ob Mobilitätsvorlagen schlichter sind, anders eingebracht werden oder politisch weniger strittig sind, zeigen diese Daten nicht.
+
+Von 3.943 Vorlagen im Umfang betreffen 380 die Mobilität (9,6 %).
+
+## Messung der Themenklasse
+
+Gemessen am zurückgehaltenen Test-Satz (n = 70, davon 30 Mobilität laut Referenz), nach einer Entwicklungsrunde an 30 getrennten Vorlagen. Systemtext danach eingefroren (Fassung `d74ebcd15c0b`).
+
+| Verfahren | Precision (95 % Wilson) | Recall (95 % Wilson) |
+|---|---|---|
+| Sprachmodell (`claude-sonnet-5-5`, ein Aufruf je Vorlage) | 1,00 (0,88 bis 1,00) | 0,97 (0,83 bis 0,99) |
+| Titel-Muster ohne Sprachmodell (zehn Wortstämme) | 0,80 (0,64 bis 0,90) | 0,93 (0,79 bis 0,98) |
+
+**Referenz:** Die Referenz-Labels stammen von Claude Opus 5.5 (Effort high) nach demselben Codebuch ([codebuch.md](codebuch.md)) und aus demselben Material. Das sind keine menschlichen Labels. Die Zahlen sind deshalb eine Übereinstimmung zweier Modelle derselben Familie, keine Trefferquote gegen menschliches Urteil. Die Veröffentlichungsschwelle (Precision und Recall je mindestens 0,85 als Punktwert) ist für diese Übereinstimmung erreicht.
+
+## Aufbau
+
+```mermaid
+flowchart LR
+  A[OParl Dresden<br/>papers, meetings, agendaitems] --> B[(SQLite)]
+  B --> C[Kennzahlen<br/>ohne Sprachmodell]
+  B --> D[PDF laden<br/>Text lokal ziehen]
+  D --> E[claude -p<br/>JSON-Schema]
+  E --> B
+  F[Stichprobe 100<br/>30 Entwicklung, 70 Test] --> G[Messung]
+  E --> G
+  C --> H[export/vorlagen.csv<br/>export/kennzahlen.json]
+  G --> I[export/messung.json]
+```
+
+Kennzahlen je Vorlage: Durchlaufzeit vom Vorlagendatum bis zur letzten Beratung mit Ergebnis (Vertagungen zählen nicht als Ende), Zahl der Gremien, Vertagungen, Ergebnis. Die 70 vorkommenden Ergebniswerte der Schnittstelle sind in [ratsradar/kennzahlen.py](ratsradar/kennzahlen.py) vier Klassen zugeordnet.
+
+## Grenzen
+
+- **Referenz von einem Modell.** Siehe oben. Zwei Modelle einer Familie können dieselben Fehler teilen.
+- **Geschichtete Stichprobe.** 50 Vorlagen wurden nach Titel-Muster gezogen, 50 zufällig. Von den 30 Mobilitätsvorlagen im Test-Satz kommen nur 2 aus der Zufallsschicht. Der Recall bei Vorlagen ohne passenden Titel ruht damit auf sehr wenigen Fällen.
+- **Volltext.** Die meisten Vorlagen haben kein Hauptdokument; dann wird die erste PDF-Anlage gelesen, die nicht immer die Vorlage selbst ist. Ohne lesbaren Text entscheidet das Modell aus Titel und Vorlagentyp (5,6 % der Vorlagen).
+- **Schnelligkeit ist nicht Qualität.** Die Durchlaufzeit misst den Weg durch die Gremien, nicht die Umsetzung.
+- **Modell-Läufe über Claude Code.** Die Klassifikation lief als `claude -p` über ein Claude-Team-Konto, nicht über einen eigenen API-Schlüssel. Nachstellen mit eigenem Zugang: Claude Code installieren und anmelden, dann die Befehle unten. Der genaue Aufruf steht in [ratsradar/klassifikation.py](ratsradar/klassifikation.py).
+
+## Laufzeit, Token, Kosten
+
+3.943 Aufrufe, 0 Fehler. Je Vorlage im Mittel 2,33 Sekunden Modellzeit, 4.372 Eingabe-Token und rechnerisch 0,0103 USD, zusammen 40,72 USD. Der Kostenwert ist der rechnerische Wert `total_cost_usd`, den Claude Code je Aufruf ausgibt; die Läufe liefen über ein Team-Abo, nicht über Abrechnung je Token.
+
+## Nachstellen
+
+```
+python -m venv .venv
+.venv\Scripts\pip install pypdf pytest
+python -m ratsradar.abruf papers      # ebenso meetings, agendaitems
+python -m ratsradar.zaehlung
+python -m ratsradar.stichprobe
+python -m ratsradar.referenz          # Referenz-Labels
+python -m ratsradar.lauf entwicklung
+python -m ratsradar.lauf test
+python -m ratsradar.messung test
+python -m ratsradar.lauf alle
+python -m ratsradar.export 2026-12-05
+python -m pytest
+```
+
+## Daten
+
+Quelle: OParl-Schnittstelle der Landeshauptstadt Dresden, `https://oparl.dresden.de`. Lizenzfeld der Schnittstelle: `https://www.govdata.de/dl-de/zero-2-0`. Abgerufen am 04. und 05.12.2026, Datenstand 2026-12-05. Die Endpunkte für Personen und Mitgliedschaften wurden nicht abgerufen.
+
+Das Repository enthält keine Titel, keine PDF-Texte, keine PDFs und keine Namen. [export/vorlagen.csv](export/vorlagen.csv) enthält je Vorlage nur OParl-Kennung, Datum, Vorlagentyp, Themenklasse und Kennzahlen; daraus lassen sich alle Zahlen dieser Seite nachrechnen.

@@ -72,6 +72,15 @@ def test_nur_umfang_und_zeitraum(tmp_path, con_voll):
     assert len((tmp_path / "vorlagen.csv").read_text(encoding="utf-8").splitlines()) == 5
 
 
+def test_durchlaufzeit_je_gruppe(tmp_path, con_voll):
+    schreibe(con_voll, tmp_path, "2026-12-13")
+    g = json.loads((tmp_path / "kennzahlen.json").read_text(encoding="utf-8"))["durchlaufzeit_je_gruppe"]
+    assert set(g) == {"Vergabe (VOB/VOL)", "sonstige Vorlage", "Antrag"}
+    # Vorlage 0 (Mobilitaet, 10 Tage) und 2 (keine Mobilitaet, 12 Tage) sind beide Typ "Vorlage"
+    assert g["sonstige Vorlage"]["mobilitaet"]["median"] == 10 and g["sonstige Vorlage"]["nicht_mobilitaet"]["median"] == 12
+    assert g["Antrag"]["mobilitaet"]["n"] == 0
+
+
 def test_kennzahlen_werte(tmp_path, con_voll):
     schreibe(con_voll, tmp_path, "2026-12-13")
     k = json.loads((tmp_path / "kennzahlen.json").read_text(encoding="utf-8"))

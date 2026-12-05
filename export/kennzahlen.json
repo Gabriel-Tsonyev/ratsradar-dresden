@@ -25,6 +25,50 @@
    "q3": 48.0
   }
  },
+ "durchlaufzeit_je_gruppe": {
+  "Vergabe (VOB/VOL)": {
+   "mobilitaet": {
+    "n": 87,
+    "median": 14,
+    "q1": 14.0,
+    "q3": 16.0
+   },
+   "nicht_mobilitaet": {
+    "n": 421,
+    "median": 15,
+    "q1": 14.0,
+    "q3": 17.0
+   }
+  },
+  "sonstige Vorlage": {
+   "mobilitaet": {
+    "n": 233,
+    "median": 25,
+    "q1": 13.0,
+    "q3": 40.0
+   },
+   "nicht_mobilitaet": {
+    "n": 2909,
+    "median": 33,
+    "q1": 19.0,
+    "q3": 49.0
+   }
+  },
+  "Antrag": {
+   "mobilitaet": {
+    "n": 53,
+    "median": 41,
+    "q1": 26.0,
+    "q3": 100.0
+   },
+   "nicht_mobilitaet": {
+    "n": 169,
+    "median": 69,
+    "q1": 28.0,
+    "q3": 140.0
+   }
+  }
+ },
  "anteil_mit_vertagung": 0.0664,
  "anteil_mit_vertagung_mobilitaet": 0.0895,
  "ergebnisse": {

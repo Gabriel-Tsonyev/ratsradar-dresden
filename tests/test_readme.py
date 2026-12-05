@@ -1,0 +1,58 @@
+import json
+
+import pytest
+
+from ratsradar import config
+
+README = config.WURZEL / "README.md"
+KENN = config.EXPORT / "kennzahlen.json"
+MESS = config.EXPORT / "messung.json"
+
+pytestmark = pytest.mark.skipif(not (README.exists() and KENN.exists() and MESS.exists()),
+                                reason="README oder Export fehlt")
+
+
+def de(x: float, stellen: int = 2) -> str:
+    return f"{x:.{stellen}f}".replace(".", ",")
+
+
+def tausend(n: int) -> str:
+    return f"{n:,}".replace(",", ".")
+
+
+def test_readme_zahlen_stammen_aus_export():
+    seite = README.read_text(encoding="utf-8")
+    k = json.loads(KENN.read_text(encoding="utf-8"))
+    assert k["stand_datum"] in seite and tausend(k["vorlagen_im_umfang"]) in seite
+
+
+def test_befund_und_messwerte_wie_im_export():
+    seite = README.read_text(encoding="utf-8")
+    k = json.loads(KENN.read_text(encoding="utf-8"))
+    m = json.loads(MESS.read_text(encoding="utf-8"))
+    d = k["durchlaufzeit_tage"]
+    erwartet = [
+        f"{d['mobilitaet']['median']:g} Tage", f"{d['nicht_mobilitaet']['median']:g} Tage",
+        f"n = {d['mobilitaet']['n']}", f"n = {tausend(d['nicht_mobilitaet']['n'])}",
+        str(k["mobilitaet"]["anzahl"]),
+        de(m["modell"]["gesamt"]["precision"]), de(m["modell"]["gesamt"]["recall"]),
+        de(m["titel_muster"]["gesamt"]["precision"]), de(m["titel_muster"]["gesamt"]["recall"]),
+        de(m["modell"]["gesamt"]["recall_95"][0]), de(m["titel_muster"]["gesamt"]["precision_95"][0]),
+        f"n = {m['fallzahl_test']}", de(k["modell"]["mittel_sekunden"]),
+        de(k["modell"]["mittel_kosten_usd"], 4), tausend(k["modell"]["mittel_tokens_ein"]),
+        m["prompt_fassung"],
+    ]
+    for g, w in k["durchlaufzeit_je_gruppe"].items():
+        erwartet += [f"{w['mobilitaet']['median']:g}", f"{w['nicht_mobilitaet']['median']:g}"]
+    fehlt = [e for e in erwartet if e not in seite]
+    assert not fehlt, fehlt
+
+
+def test_readme_ohne_agent_etikett_und_ohne_gedankenstriche():
+    seite = README.read_text(encoding="utf-8")
+    assert "Agent" not in seite and "–" not in seite and "—" not in seite
+
+
+def test_readme_nennt_referenz_offen():
+    seite = README.read_text(encoding="utf-8")
+    assert "Opus 5.5" in seite and "keine menschlichen Labels" in seite
