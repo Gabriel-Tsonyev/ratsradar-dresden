@@ -51,7 +51,23 @@ def test_befund_und_messwerte_wie_im_export():
 def test_readme_nennt_ausschluss_unplausibler_daten():
     seite = README.read_text(encoding="utf-8")
     k = json.loads(KENN.read_text(encoding="utf-8"))
-    assert f"{k['ausgeschlossen_datum_nach_sitzung']} Vorlagen" in seite and "vor dem Vorlagendatum" in seite
+    assert f"{k['datum_nach_sitzung']} Vorlagen" in seite and "vor dem Vorlagendatum" in seite
+    assert f"{k['ausgeschlossen_datum_nach_sitzung']} davon" in seite
+
+
+def test_readme_beschreibt_ende_der_durchlaufzeit_wie_der_code():
+    # Review 1g: Code nimmt die letzte Beratung mit Ergebnis ausser Vertagung, nicht die abschliessende
+    seite = README.read_text(encoding="utf-8")
+    assert "abschließenden Beratung" not in seite and "Ende der Durchlaufzeit" in seite
+    assert "noch laufen" in seite
+
+
+def test_readme_verspricht_keine_volle_nachrechnung_aus_der_tabelle():
+    assert "alle Zahlen dieser Seite" not in README.read_text(encoding="utf-8")
+
+
+def test_pyproject_behauptet_keine_handlabels():
+    assert "handgelabelt" not in (config.WURZEL / "pyproject.toml").read_text(encoding="utf-8")
 
 
 def test_readme_nennt_gegenrechnung_und_bootstrap_wie_im_export():

@@ -113,7 +113,9 @@ def kennzahlen(z: list[dict], stand_datum: str) -> dict:
                                              if x["mobilitaet"] == 0 and x["durchlaufzeit_tage"] is not None]),
         },
         "durchlaufzeit_je_gruppe": _je_gruppe(klass),
-        "ausgeschlossen_datum_nach_sitzung": sum(x["datum_nach_sitzung"] for x in z),
+        "datum_nach_sitzung": sum(x["datum_nach_sitzung"] for x in z),
+        # nur die, die sonst eine Durchlaufzeit haetten (offene haben ohnehin keine)
+        "ausgeschlossen_datum_nach_sitzung": sum(x["datum_nach_sitzung"] and x["ergebnis"] != "offen" for x in z),
         "gegenrechnung_titel_muster": _gegenrechnung_muster(z),
         "bootstrap_median_abstand": _bootstrap(klass),
         "anteil_mit_vertagung": round(sum(x["vertagungen"] > 0 for x in z) / n, 4) if n else None,

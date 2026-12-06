@@ -69,7 +69,8 @@
    }
   }
  },
- "ausgeschlossen_datum_nach_sitzung": 44,
+ "datum_nach_sitzung": 44,
+ "ausgeschlossen_datum_nach_sitzung": 40,
  "gegenrechnung_titel_muster": {
   "durchlaufzeit_tage": {
    "mobilitaet": {

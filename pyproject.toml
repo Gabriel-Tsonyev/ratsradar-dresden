@@ -1,7 +1,7 @@
 [project]
 name = "ratsradar"
 version = "0.1.0"
-description = "Stadtratsvorlagen Dresden ueber OParl: Beratungsweg ohne Sprachmodell, Themenklasse Mobilitaet mit Sprachmodell, gemessen an handgelabelten Vorlagen"
+description = "Stadtratsvorlagen Dresden ueber OParl: Beratungsweg ohne Sprachmodell, Themenklasse Mobilitaet mit Sprachmodell, gemessen gegen Referenz-Labels eines zweiten Modells"
 requires-python = ">=3.12"
 dependencies = ["pypdf>=6"]
 

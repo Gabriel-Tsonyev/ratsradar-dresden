@@ -4,7 +4,7 @@
 
 ## Befund
 
-**Vorlagen zur Mobilität laufen schneller durch den Dresdner Stadtrat.** Von der Vorlage bis zur abschließenden Beratung vergehen im Median 20 Tage (n = 369), bei allen übrigen Vorlagen 30 Tage (n = 3.463). Zeitraum 2024 bis 2026, Datenstand 2026-12-05.
+**Vorlagen zur Mobilität laufen schneller durch den Dresdner Stadtrat.** Vom Vorlagendatum bis zur letzten Beratung mit Ergebnis vergehen im Median 20 Tage (n = 369), bei allen übrigen Vorlagen 30 Tage (n = 3.463). Zeitraum 2024 bis 2026, Datenstand 2026-12-05.
 
 Der Abstand bleibt innerhalb der Vorlagentypen bestehen, außer bei Vergaben:
 
@@ -53,7 +53,8 @@ Kennzahlen je Vorlage: Durchlaufzeit vom Vorlagendatum bis zur letzten Beratung 
 - **Referenz von einem Modell.** Siehe oben. Zwei Modelle einer Familie können dieselben Fehler teilen.
 - **Geschichtete Stichprobe.** 50 Vorlagen wurden nach Titel-Muster gezogen, 50 zufällig. Von den 30 Mobilitätsvorlagen im Test-Satz kommen nur 2 aus der Zufallsschicht. Der Recall bei Vorlagen ohne passenden Titel ruht damit auf sehr wenigen Fällen.
 - **Volltext.** Die meisten Vorlagen haben kein Hauptdokument; dann wird die erste PDF-Anlage gelesen, die nicht immer die Vorlage selbst ist. Ohne lesbaren Text entscheidet das Modell aus Titel und Vorlagentyp (5,6 % der Vorlagen).
-- **Unplausible Vorlagendaten.** Bei 44 Vorlagen liegt mindestens eine Sitzung vor dem Vorlagendatum, fast alle sind Vorlagen von Ortschaftsräten. Für sie wird keine Durchlaufzeit gerechnet, Ergebnis und Gremien zählen weiter. Wie oft das Datum zu spät liegt, ohne dass eine Sitzung davor liegt, lässt sich aus den Daten nicht erkennen.
+- **Ende der Durchlaufzeit.** Als Ende zählt die letzte Beratung mit einem Ergebnis außer Vertagung, also auch eine Verweisung oder eine Zustimmung im vorberatenden Ausschuss. Vorlagen, die zum Datenstand noch laufen, enden damit vorläufig an ihrer bisher letzten Beratung; ihre Durchlaufzeit fällt eher zu kurz aus.
+- **Unplausible Vorlagendaten.** Bei 44 Vorlagen liegt mindestens eine Sitzung vor dem Vorlagendatum, fast alle sind Vorlagen von Ortschaftsräten. Für die 40 davon mit Ergebnis wird keine Durchlaufzeit gerechnet, die übrigen sind ohnehin offen. Ergebnis und Gremien zählen weiter. Wie oft das Datum zu spät liegt, ohne dass eine Sitzung davor liegt, lässt sich aus den Daten nicht erkennen.
 - **Schnelligkeit ist nicht Qualität.** Die Durchlaufzeit misst den Weg durch die Gremien, nicht die Umsetzung.
 - **Modell-Läufe über Claude Code.** Die Klassifikation lief als `claude -p` über ein Claude-Team-Konto, nicht über einen eigenen API-Schlüssel. Nachstellen mit eigenem Zugang: Claude Code installieren und anmelden, dann die Befehle unten. Der genaue Aufruf steht in [ratsradar/klassifikation.py](ratsradar/klassifikation.py).
 
@@ -82,6 +83,6 @@ python -m pytest
 
 Quelle: OParl-Schnittstelle der Landeshauptstadt Dresden, `https://oparl.dresden.de`. Lizenzfeld der Schnittstelle: `https://www.govdata.de/dl-de/zero-2-0`. Abgerufen am 04. und 05.12.2026, Datenstand 2026-12-05. Die Endpunkte für Personen und Mitgliedschaften wurden nicht abgerufen.
 
-Das Repository enthält keine Titel, keine PDF-Texte, keine PDFs und keine Namen. [export/vorlagen.csv](export/vorlagen.csv) enthält je Vorlage nur OParl-Kennung, Datum, Vorlagentyp, Themenklasse und Kennzahlen; daraus lassen sich alle Zahlen dieser Seite nachrechnen, außer der Gegenrechnung mit dem Titel-Muster.
+Das Repository enthält keine Titel, keine PDF-Texte, keine PDFs und keine Namen. [export/vorlagen.csv](export/vorlagen.csv) enthält je Vorlage nur OParl-Kennung, Datum, Vorlagentyp, Themenklasse und Kennzahlen; daraus lassen sich die Durchlaufzeiten, ihre Mediane und das Bootstrap-Intervall nachrechnen. Messwerte, Laufzeit, Token und Kosten stehen in [export/messung.json](export/messung.json) und [export/kennzahlen.json](export/kennzahlen.json); die Gegenrechnung mit dem Titel-Muster braucht die lokale SQLite.
 
 Der Code steht unter der MIT-Lizenz ([LICENSE](LICENSE)). Für die Daten gilt das Lizenzfeld der Schnittstelle oben.

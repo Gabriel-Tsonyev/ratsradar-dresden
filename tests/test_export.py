@@ -89,11 +89,12 @@ def test_kennzeichen_werden_gezaehlt(tmp_path, con_voll):
 
 
 def test_datum_nach_sitzung_wird_gezaehlt_und_nicht_gemessen(tmp_path, con_voll):
-    # Vorlage 0 (beschlossen am 11.01.) bekommt ein Datum nach der Sitzung
-    con_voll.execute("update vorlage set datum = '2025-01-20' where oparl_id like '%/0'")
+    # Vorlage 0 (beschlossen am 11.01.) und Vorlage 1 (nur vertagt, also ohnehin offen) bekommen ein Datum nach der Sitzung
+    con_voll.execute("update vorlage set datum = '2025-01-20' where oparl_id like '%/0' or oparl_id like '%/1'")
     schreibe(con_voll, tmp_path, "2026-12-13")
     k = json.loads((tmp_path / "kennzahlen.json").read_text(encoding="utf-8"))
-    assert k["ausgeschlossen_datum_nach_sitzung"] == 1
+    # Review 1g: gezaehlt werden alle, ausgeschlossen nur die, die sonst eine Durchlaufzeit haetten
+    assert k["datum_nach_sitzung"] == 2 and k["ausgeschlossen_datum_nach_sitzung"] == 1
     assert k["durchlaufzeit_tage"]["gesamt"]["n"] == 1 and k["ergebnisse"]["beschlossen"] == 2
     zeilen = {z["oparl_id"][-1]: z for z in csv.DictReader(open(tmp_path / "vorlagen.csv", encoding="utf-8"))}
     assert zeilen["0"]["durchlaufzeit_tage"] == ""
