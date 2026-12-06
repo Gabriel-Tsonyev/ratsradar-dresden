@@ -103,3 +103,32 @@ def test_seiten_folgen_next():
 def test_wiederaufnahme_startet_bei_gemerkter_url():
     urls = [u for u, _ in seiten("https://a/1", ab_url="https://a/3", hole=drei_seiten)]
     assert urls == ["https://a/3"]
+
+
+def _umleitung(ziel):
+    import urllib.request
+    from ratsradar.oparl import NurOparlUmleitung
+    req = urllib.request.Request("https://oparl.dresden.de/papers")
+    return NurOparlUmleitung().redirect_request(req, None, 302, "Found", {}, ziel)
+
+
+def test_umleitung_auf_fremden_host_wird_abgelehnt():
+    import pytest
+    with pytest.raises(ValueError, match="Umleitung"):
+        _umleitung("https://example.org/papers")
+
+
+def test_umleitung_auf_personen_endpunkt_wird_abgelehnt():
+    import pytest
+    with pytest.raises(ValueError):
+        _umleitung("https://oparl.dresden.de/bodies/0001/people/1")
+
+
+def test_umleitung_innerhalb_oparl_ist_erlaubt():
+    assert _umleitung("https://oparl.dresden.de/papers?page=2").full_url == "https://oparl.dresden.de/papers?page=2"
+
+
+def test_standard_oeffner_pruefen_umleitungen():
+    from ratsradar import oparl, pdftext
+    assert oparl.hole_json.__kwdefaults__["oeffne"] is oparl.oeffne
+    assert pdftext.lade.__kwdefaults__["oeffne"] is oparl.oeffne

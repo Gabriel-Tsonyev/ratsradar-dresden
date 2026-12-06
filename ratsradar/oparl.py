@@ -28,7 +28,21 @@ def _pruefe_url(url: str) -> str:
     return url
 
 
-def hole_json(url: str, *, oeffne=urllib.request.urlopen, pause_s: float = 1.0) -> dict:
+class NurOparlUmleitung(urllib.request.HTTPRedirectHandler):
+    """Folgt einer Weiterleitung nur, wenn das Ziel dieselbe Pruefung besteht wie jede erste Adresse."""
+
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        try:
+            newurl = _pruefe_url(newurl)
+        except ValueError as e:
+            raise ValueError(f"Umleitung abgelehnt: {e}") from None
+        return super().redirect_request(req, fp, code, msg, headers, newurl)
+
+
+oeffne = urllib.request.build_opener(NurOparlUmleitung).open
+
+
+def hole_json(url: str, *, oeffne=oeffne, pause_s: float = 1.0) -> dict:
     url = _pruefe_url(url)
     letzter = None
     for versuch in range(VERSUCHE):
