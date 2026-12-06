@@ -97,7 +97,36 @@ def _tokens(usage: dict) -> tuple[int, int]:
     return ein, int(usage.get("output_tokens") or 0)
 
 
-def klassifiziere(titel: str, vorlagentyp: str, volltext: str | None, *, lauf=subprocess.run,
+def _beende_baum(pid: int) -> None:
+    # Unter Windows laeuft claude ueber cmd.exe (shell=True); kill() traefe nur cmd.exe, nicht node.
+    if sys.platform == "win32":
+        subprocess.run(["taskkill", "/F", "/T", "/PID", str(pid)], capture_output=True)
+    else:
+        import os
+        import signal
+        os.killpg(os.getpgid(pid), signal.SIGKILL)
+
+
+def starte(cmd, *, input: str, cwd: str, timeout: float, popen=subprocess.Popen,
+           beende_baum=_beende_baum) -> subprocess.CompletedProcess:
+    """Wie subprocess.run, beendet bei Zeitueberschreitung aber den ganzen Prozessbaum."""
+    win = sys.platform == "win32"
+    p = popen(cmd, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
+              encoding="utf-8", cwd=cwd, shell=win, start_new_session=not win)
+    try:
+        out, err = p.communicate(input=input, timeout=timeout)
+    except subprocess.TimeoutExpired:
+        beende_baum(p.pid)
+        p.communicate()
+        raise
+    return subprocess.CompletedProcess(cmd, p.returncode, out, err)
+
+
+def _lauf_standard(cmd, *, input, cwd, timeout, **_):
+    return starte(cmd, input=input, cwd=cwd, timeout=timeout)
+
+
+def klassifiziere(titel: str, vorlagentyp: str, volltext: str | None, *, lauf=_lauf_standard,
                   system: str = SYSTEM, modell: str = config.MODELL, effort: str | None = None) -> Ergebnis:
     ohne = not volltext
     cmd = befehl(system, modell, effort)
@@ -124,6 +153,9 @@ def klassifiziere(titel: str, vorlagentyp: str, volltext: str | None, *, lauf=su
             out = json.loads(r.stdout)
         except json.JSONDecodeError:
             fehler = "kein JSON"
+            continue
+        if not isinstance(out, dict):
+            fehler = "kein JSON-Objekt"
             continue
         e, a = _tokens(out.get("usage") or {})
         ein, aus, kosten = ein + e, aus + a, kosten + float(out.get("total_cost_usd") or 0)

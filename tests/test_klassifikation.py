@@ -62,6 +62,52 @@ def test_volltext_wird_auf_max_zeichen_gekuerzt():
     assert len(spion.eingabe) < config.MAX_ZEICHEN + 500
 
 
+def test_json_liste_statt_objekt_ist_fehler_und_zweiter_versuch():
+    lauf = attrappe([1, 2])
+    e = klassifiziere("X", "Vorlage OB", "Text", lauf=lauf)
+    assert e.mobilitaet is None and e.fehler == "kein JSON-Objekt"
+    assert lauf.aufrufe == 2
+
+
+def test_timeout_beendet_prozessbaum_und_meldet_timeout():
+    import subprocess
+    from ratsradar.klassifikation import starte
+
+    class Prozess:
+        pid = 4242
+        returncode = None
+
+        def communicate(self, input=None, timeout=None):
+            if timeout is not None:
+                raise subprocess.TimeoutExpired("claude", timeout)
+            return ("", "")
+
+    beendet = []
+    try:
+        starte(["claude"], input="x", cwd=".", timeout=1,
+               popen=lambda *a, **kw: Prozess(), beende_baum=beendet.append)
+    except subprocess.TimeoutExpired:
+        pass
+    else:
+        raise AssertionError("TimeoutExpired erwartet")
+    assert beendet == [4242]
+
+
+def test_starte_gibt_ergebnis_wie_run_zurueck():
+    from ratsradar.klassifikation import starte
+
+    class Prozess:
+        pid = 1
+        returncode = 0
+
+        def communicate(self, input=None, timeout=None):
+            return ('{"a": 1}', "")
+
+    r = starte(["claude"], input="x", cwd=".", timeout=1, popen=lambda *a, **kw: Prozess(),
+               beende_baum=lambda pid: None)
+    assert (r.returncode, r.stdout) == (0, '{"a": 1}')
+
+
 def test_aufruf_ohne_bare_mit_schema():
     spion = attrappe(ERFOLG)
     klassifiziere("X", "Vorlage OB", "Text", lauf=spion)
