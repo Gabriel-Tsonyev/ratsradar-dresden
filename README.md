@@ -1,10 +1,10 @@
 # Ratsradar Dresden
 
-**English summary.** Ratsradar analyses 3.943 council papers (Vorlagen and Anträge, 2024 to 2026) of the City of Dresden from the open OParl interface. Deliberation metrics come from structured fields without a language model; a topic label "mobility" comes from one structured `claude -p` call per paper, checked on a held-out test set of 70 papers against reference labels from a second model. Finding: mobility papers pass the council faster, median 20 days versus 30 days for all other papers (data as of 2026-12-05).
+**English summary.** Ratsradar analyses 3.943 council papers (Vorlagen and Anträge, 2024 to 2026) of the City of Dresden from the open OParl interface. Deliberation metrics come from structured fields without a language model; a topic label "mobility" comes from one structured `claude -p` call per paper, checked on a held-out test set of 70 papers against reference labels from a second model. Finding: mobility papers move faster through Dresden's council bodies, median 20 days from the paper date to the last deliberation with a result other than adjournment, versus 30 days for all other papers (data as of 2026-12-05).
 
 ## Befund
 
-**Vorlagen zur Mobilität laufen schneller durch den Dresdner Stadtrat.** Vom Vorlagendatum bis zur letzten Beratung mit einem Ergebnis außer Vertagung vergehen im Median 20 Tage (n = 369), bei allen übrigen Vorlagen 30 Tage (n = 3.463). Zeitraum 2024 bis 2026, Datenstand 2026-12-05.
+**Vorlagen zur Mobilität laufen schneller durch die Dresdner Ratsgremien.** Gemessen wird nicht bis zum Beschluss im Stadtrat, sondern bis zur letzten Beratung mit Ergebnis in irgendeinem Gremium, auch in Ausschüssen und Ortschaftsräten. Vom Vorlagendatum bis zur letzten Beratung mit einem Ergebnis außer Vertagung vergehen im Median 20 Tage (n = 369), bei allen übrigen Vorlagen 30 Tage (n = 3.463). Zeitraum 2024 bis 2026, Datenstand 2026-12-05.
 
 Der Abstand bleibt innerhalb der Vorlagentypen bestehen, außer bei Vergaben:
 
@@ -28,6 +28,8 @@ Gemessen am zurückgehaltenen Test-Satz (n = 70, davon 30 Mobilität laut Refere
 |---|---|---|
 | Sprachmodell (`claude-sonnet-5-5`, ein Aufruf je Vorlage) | 1,00 (0,88 bis 1,00) | 0,97 (0,83 bis 0,99) |
 | Titel-Muster ohne Sprachmodell (zehn Wortstämme) | 0,80 (0,64 bis 0,90) | 0,93 (0,79 bis 0,98) |
+
+**Der Vergleich begünstigt das Titel-Muster.** Die Hälfte der Stichprobe wurde nach genau diesem Muster gezogen; in dieser Schicht trifft es seine Kandidaten per Konstruktion. Aussagekräftig ist die Zufallsschicht (n = 35, davon 2 Mobilität laut Referenz): Dort findet das Titel-Muster 0 von 2 Mobilitätsvorlagen, das Sprachmodell 2 von 2. Zwei Fälle reichen für keinen belastbaren Recall, zeigen aber, dass der Recall von 0,93 für das Muster nicht für Vorlagen ohne passenden Titel gilt.
 
 **Referenz:** Die Referenz-Labels stammen von Claude Opus 5.5 (Effort high) nach dem Codebuch ([codebuch.md](codebuch.md)) und aus demselben Material, mit dem Systemtext Fassung 1. Das sind keine menschlichen Labels. Der Systemtext der Klassifikation wurde danach an den 30 Entwicklungs-Vorlagen einmal auf die Referenz hin abgestimmt (Fassung 2: ein Hinweis, dass Vergaben, Förderungen, Widersprüche und Konzepte mit Verkehrsgegenstand zur Mobilität zählen) und erst dann am Test-Satz gemessen. Precision und Recall sind ungewichtet über die geschichtete Stichprobe gerechnet und damit nicht auf alle Vorlagen hochrechenbar. Die Zahlen sind deshalb eine Übereinstimmung zweier Modelle derselben Familie, keine Trefferquote gegen menschliches Urteil. Die Veröffentlichungsschwelle (Precision und Recall je mindestens 0,85 als Punktwert) ist für diese Übereinstimmung erreicht.
 

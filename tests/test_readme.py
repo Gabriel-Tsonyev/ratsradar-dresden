@@ -66,6 +66,24 @@ def test_readme_verspricht_keine_volle_nachrechnung_aus_der_tabelle():
     assert "alle Zahlen dieser Seite" not in README.read_text(encoding="utf-8")
 
 
+def test_readme_nennt_muster_in_der_zufallsschicht():
+    # Gegenleser 06.12.2026: Muster-Recall ist durch die Ziehung nach dem Muster beguenstigt
+    seite = README.read_text(encoding="utf-8")
+    z = json.loads(MESS.read_text(encoding="utf-8"))["je_schicht"]["zufall"]
+    mu, mo = z["titel_muster"], z["modell"]
+    erwartet = [f"n = {mu['n']}", f"{mu['tp']} von {mu['tp'] + mu['fn']}", f"{mo['tp']} von {mo['tp'] + mo['fn']}",
+                "nach genau diesem Muster gezogen"]
+    fehlt = [e for e in erwartet if e not in seite]
+    assert not fehlt, fehlt
+
+
+def test_readme_behauptet_keinen_plenarbeschluss():
+    # Gegenleser 06.12.2026: gemessen wird die letzte Beratung mit Ergebnis in irgendeinem Gremium
+    seite = README.read_text(encoding="utf-8")
+    assert "durch den Dresdner Stadtrat" not in seite and "pass the council" not in seite
+    assert "Ratsgremien" in seite
+
+
 def test_pyproject_behauptet_keine_handlabels():
     assert "handgelabelt" not in (config.WURZEL / "pyproject.toml").read_text(encoding="utf-8")
 
