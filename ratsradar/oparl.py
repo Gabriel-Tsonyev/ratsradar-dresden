@@ -18,14 +18,23 @@ class OparlGesperrt(RuntimeError):
 
 
 def _pruefe_url(url: str) -> str:
-    url = url.replace("http://", "https://", 1)
     teile = urllib.parse.urlsplit(url)
+    if teile.scheme == "http":
+        teile = teile._replace(scheme="https")
+    if teile.scheme != "https":
+        raise ValueError(f"nur https erlaubt, nicht {teile.scheme or 'ohne Schema'}")
     if teile.hostname != config.OPARL_HOST:
         raise ValueError(f"nur {config.OPARL_HOST} erlaubt, nicht {teile.hostname}")
-    for segment in teile.path.lower().split("/"):
-        if segment.rstrip("s") in GESPERRTE_PFADE or segment == "people":
+    if teile.username is not None or teile.password is not None:
+        raise ValueError("Adresse mit Benutzerangabe wird nie abgerufen")
+    if teile.port not in (None, 443):
+        raise ValueError(f"nur Standard-Port, nicht {teile.port}")
+    for roh in teile.path.split("/"):
+        segment = urllib.parse.unquote(roh).lower()
+        stamm = segment.split(".", 1)[0]
+        if stamm.rstrip("s") in GESPERRTE_PFADE or stamm == "people":
             raise ValueError(f"Endpunkt {segment} wird nie abgerufen")
-    return url
+    return urllib.parse.urlunsplit(teile)
 
 
 class NurOparlUmleitung(urllib.request.HTTPRedirectHandler):

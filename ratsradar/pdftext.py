@@ -1,13 +1,12 @@
 """PDF der Vorlage laden (nur von oparl.dresden.de) und Text lokal ziehen."""
 import logging
 import time
-import urllib.parse
 import urllib.request
 from pathlib import Path
 
 from pypdf import PdfReader
 
-from . import config
+from .oparl import _pruefe_url
 from .oparl import oeffne as oparl_oeffne
 
 MIN_ZEICHEN = 200
@@ -16,9 +15,7 @@ logging.getLogger("pypdf").setLevel(logging.ERROR)
 
 
 def lade(url: str, ziel: Path, *, oeffne=oparl_oeffne, pause_s: float = 0.0) -> Path:
-    url = url.replace("http://", "https://", 1)
-    if urllib.parse.urlsplit(url).hostname != config.OPARL_HOST:
-        raise ValueError(f"PDF nur von {config.OPARL_HOST}")
+    url = _pruefe_url(url)  # dieselbe Sperre wie fuer jede OParl-Adresse und jede Umleitung
     if ziel.exists() and ziel.stat().st_size > 0:
         return ziel
     time.sleep(pause_s)

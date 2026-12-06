@@ -79,6 +79,41 @@ def test_normale_listen_bleiben_erlaubt():
         hole_json(f"https://oparl.dresden.de/{pfad}", oeffne=mache_spion(), pause_s=0)
 
 
+@pytest.mark.parametrize("url", [
+    "ftp://oparl.dresden.de/bodies/0001/papers",
+    "file://oparl.dresden.de/etc",
+    "https://oparl.dresden.de:8443/bodies/0001/papers",
+    "https://nutzer:geheim@oparl.dresden.de/bodies/0001/papers",
+    "https://nutzer@oparl.dresden.de/bodies/0001/papers",
+    "https://oparl.dresden.de/bodies/0001/%70eople/1",
+    "https://oparl.dresden.de/bodies/0001/PERSONS/1",
+    "https://oparl.dresden.de/bodies/0001/people.json",
+    "https://oparl.dresden.de/bodies/0001/memberships.json?x=1",
+])
+def test_gehaertete_sperre_lehnt_ab(url):
+    with pytest.raises(ValueError):
+        hole_json(url, oeffne=mache_spion(), pause_s=0)
+
+
+@pytest.mark.parametrize("url", [
+    "HTTP://oparl.dresden.de/bodies/0001/papers",
+    "https://OPARL.Dresden.de/bodies/0001/papers",
+    "https://oparl.dresden.de:443/bodies/0001/papers",
+])
+def test_gleichwertige_schreibweisen_bleiben_erlaubt_und_werden_https(url):
+    spion = mache_spion()
+    hole_json(url, oeffne=spion, pause_s=0)
+    assert spion.url.startswith("https://")
+
+
+def test_pdf_erstadresse_durchlaeuft_dieselbe_sperre(tmp_path):
+    from ratsradar.pdftext import lade
+    for url in ("https://oparl.dresden.de/bodies/0001/people/1.pdf", "ftp://oparl.dresden.de/x.pdf",
+                "https://a@oparl.dresden.de/x.pdf"):
+        with pytest.raises(ValueError):
+            lade(url, tmp_path / "x.pdf", oeffne=mache_spion())
+
+
 def test_personen_endpunkte_werden_abgelehnt():
     for pfad in ("person", "membership"):
         with pytest.raises(ValueError):
