@@ -157,6 +157,48 @@ def test_unbekannter_ausgeschlossener_typ_geht_ohne_namen_in_den_export():
     assert ausgeschlossene_typen(con) == {"Petition": 1, "ohne Typ": 1, "sonstiger Typ": 1}
 
 
+TYPEN_ROH = ["Vorlage", "Vorlage OB", "Vorlage VOB", "Vorlage VOL", "Vorlage VOF/Konzession",
+             "Vorlage B-/VB-Pläne/FNP-Änderungen", "Vorlage STB Neustadt", "Vorlage OS Schönfeld-Weißig",
+             "Vorlage Neuartig", "EILT-Vorlage", "EILT-Vorlage OB", "Antrag", "Antrag CDU", "Antrag Team X",
+             "Antrag Ortschaft Weixdorf", "Antrag SBR Leuben", "Antrag einer Gruppe von Stadträten"]
+
+
+@pytest.mark.parametrize("roh, kurz", [
+    ("Antrag Team X", "Antrag"), ("Antrag CDU", "Antrag"), ("Antrag einer Gruppe von Stadträten", "Antrag"),
+    ("Antrag Ortschaft Weixdorf", "Antrag Ortschaft"), ("Antrag SBR Leuben", "Antrag SBR"),
+    ("Vorlage STB Neustadt", "Vorlage STB"), ("Vorlage OS Schönfeld-Weißig", "Vorlage OS"),
+    ("Vorlage VOB", "Vorlage VOB"), ("Vorlage VOL", "Vorlage VOL"), ("Vorlage OB", "Vorlage OB"),
+    ("Vorlage B-/VB-Pläne/FNP-Änderungen", "Vorlage B-/VB-Pläne/FNP-Änderungen"),
+    ("Vorlage Neuartig", "Vorlage sonstige"), ("EILT-Vorlage OB", "EILT-Vorlage"),
+])
+def test_csv_typ_kuerzt_auf_oberbegriffe(roh, kurz):
+    from ratsradar.export import csv_typ
+    assert csv_typ(roh) == kurz
+
+
+def test_csv_typ_erhaelt_die_gruppe():
+    from ratsradar.export import csv_typ, gruppe
+    for t in TYPEN_ROH:
+        assert gruppe(csv_typ(t)) == gruppe(t), t
+
+
+def test_csv_traegt_gekuerzten_typ(tmp_path, con_voll):
+    schreibe_vorlagen(con_voll, {"data": [vorlage(50, typ="Antrag Team X")]})
+    schreibe(con_voll, tmp_path, "2026-12-05")
+    typen = {r["vorlagentyp"] for r in csv.DictReader(open(tmp_path / "vorlagen.csv", encoding="utf-8"))}
+    assert "Antrag" in typen and not any("Team" in t for t in typen)
+
+
+def test_echter_export_traegt_nur_oberbegriffe():
+    from ratsradar import config
+    from ratsradar.export import CSV_TYPEN
+    pfad = config.EXPORT / "vorlagen.csv"
+    if not pfad.exists():
+        pytest.skip("Export fehlt")
+    typen = {r["vorlagentyp"] for r in csv.DictReader(open(pfad, encoding="utf-8"))}
+    assert typen <= set(CSV_TYPEN), sorted(typen - set(CSV_TYPEN))
+
+
 def test_kennzahlen_werte(tmp_path, con_voll):
     schreibe(con_voll, tmp_path, "2026-12-13")
     k = json.loads((tmp_path / "kennzahlen.json").read_text(encoding="utf-8"))

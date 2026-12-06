@@ -64,6 +64,23 @@ def bootstrap_median_abstand(mob: list, rest: list, *, ziehungen: int, startwert
             "methode": "Perzentil 2,5/97,5; je Ziehung erst uebrige, dann Mobilitaet, mit Zuruecklegen"}
 
 
+# Vorlagentyp in der CSV nur als Oberbegriff (Gabriel, 07.12.2026): ohne Antragsteller (Fraktion, Gruppe,
+# Gremium) und ohne Stadtbezirk oder Ortschaft. Positivliste, jeder unbekannte Zusatz faellt weg.
+# gruppe() bleibt aus dem Oberbegriff ableitbar (Test test_csv_typ_erhaelt_die_gruppe).
+OHNE_ZUSATZ = ("Vorlage", "Vorlage OB", "Vorlage VOB", "Vorlage VOL", "Vorlage VOF/Konzession",
+               "Vorlage B-/VB-Pläne/FNP-Änderungen", "EILT-Vorlage", "Antrag")
+PRAEFIXE = (("Vorlage STB ", "Vorlage STB"), ("Vorlage OS ", "Vorlage OS"), ("Antrag Ortschaft ", "Antrag Ortschaft"),
+            ("Antrag SBR ", "Antrag SBR"), ("EILT-Vorlage", "EILT-Vorlage"), ("Antrag", "Antrag"),
+            ("Vorlage", "Vorlage sonstige"))
+CSV_TYPEN = tuple(dict.fromkeys([*OHNE_ZUSATZ, *(kurz for _, kurz in PRAEFIXE)]))
+
+
+def csv_typ(vorlagentyp: str) -> str:
+    if vorlagentyp in OHNE_ZUSATZ:
+        return vorlagentyp
+    return next(kurz for praefix, kurz in PRAEFIXE if vorlagentyp.startswith(praefix))
+
+
 def gruppe(vorlagentyp: str) -> str:
     if vorlagentyp in ("Vorlage VOB", "Vorlage VOL"):
         return "Vergabe (VOB/VOL)"
@@ -169,7 +186,7 @@ def schreibe(con, ordner: Path, stand_datum: str) -> None:
     with open(ordner / "vorlagen.csv", "w", encoding="utf-8", newline="") as f:
         w = csv.DictWriter(f, fieldnames=SPALTEN, extrasaction="ignore", lineterminator="\n")
         w.writeheader()
-        w.writerows(z)
+        w.writerows({**x, "vorlagentyp": csv_typ(x["vorlagentyp"])} for x in z)
     k = kennzahlen(z, stand_datum)
     k["ausgeschlossene_vorlagentypen"] = ausgeschlossene_typen(con)
     (ordner / "kennzahlen.json").write_text(json.dumps(k, ensure_ascii=False, indent=1), encoding="utf-8")

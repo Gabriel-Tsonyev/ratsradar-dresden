@@ -69,6 +69,12 @@ def test_readme_verspricht_keine_volle_nachrechnung_aus_der_tabelle():
     assert "Mediane der Durchlaufzeit" in absatz and "Bootstrap-Intervall" in absatz
 
 
+def test_readme_beschreibt_gekuerzten_vorlagentyp():
+    seite = README.read_text(encoding="utf-8")
+    assert "Vorlagentyp als Oberbegriff" in seite and "ohne Antragsteller" in seite
+    assert "auch je Vorlagengruppe" in seite
+
+
 def test_readme_nennt_ende_ausser_vertagung_im_befund():
     befund = README.read_text(encoding="utf-8").split("## Befund", 1)[1].split("\n\n")[1]
     assert "außer Vertagung" in befund
