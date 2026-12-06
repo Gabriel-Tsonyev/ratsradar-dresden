@@ -6,7 +6,7 @@ from pathlib import Path
 
 from pypdf import PdfReader
 
-from .oparl import _pruefe_url
+from .oparl import pruefe_url
 from .oparl import oeffne as oparl_oeffne
 
 MIN_ZEICHEN = 200
@@ -15,7 +15,7 @@ logging.getLogger("pypdf").setLevel(logging.ERROR)
 
 
 def lade(url: str, ziel: Path, *, oeffne=oparl_oeffne, pause_s: float = 0.0) -> Path:
-    url = _pruefe_url(url)  # dieselbe Sperre wie fuer jede OParl-Adresse und jede Umleitung
+    url = pruefe_url(url)  # dieselbe Sperre wie fuer jede OParl-Adresse und jede Umleitung
     if ziel.exists() and ziel.stat().st_size > 0:
         return ziel
     time.sleep(pause_s)

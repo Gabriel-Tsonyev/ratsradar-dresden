@@ -1,5 +1,6 @@
 """HTTP-Zugriff auf die OParl-Schnittstelle Dresden: hoeflich, mit Wiederholung, nur ein Host."""
 import json
+import re
 import time
 import urllib.error
 import urllib.parse
@@ -10,31 +11,53 @@ from . import config
 
 UA = {"User-Agent": "ratsradar/0.1 (Portfolio-Auswertung, langsamer Abruf)"}
 VERSUCHE = 3
-GESPERRTE_PFADE = ("person", "membership")
 
 
 class OparlGesperrt(RuntimeError):
     """Dreimal in Folge 429 oder 5xx: Stopp-Regel 1."""
 
 
-def _pruefe_url(url: str) -> str:
+GESPERRT = re.compile(r"(?<![a-z0-9])(persons?|memberships?|peoples?)(?![a-z0-9])")
+# Positivlisten nach dem vollstaendigen Dekodieren. Gegenprobe 06.12.2026: alle 18.132 gespeicherten
+# PDF-Adressen bestehen sie; jedes andere Zeichen (; \ % Leerraum Steuerzeichen Nicht-ASCII) ist Ablehnung.
+PFAD_ZEICHEN = re.compile(r"[A-Za-z0-9/_.\-~]*")
+QUERY_ZEICHEN = re.compile(r"[A-Za-z0-9=&_.\-:+~]*")
+
+
+def _voll_dekodiert(s: str) -> str:
+    for _ in range(3):
+        neu = urllib.parse.unquote(s)
+        if neu == s:
+            return s
+        s = neu
+    raise ValueError("Adresse mehrfach kodiert")
+
+
+def pruefe_url(url: str) -> str:
+    """Einzige Sperre fuer jede Netzadresse: erste Adresse, jede Weiterleitung, jede PDF-Adresse."""
+    if any(ord(z) <= 0x20 or ord(z) == 0x7F for z in url):
+        raise ValueError("Adresse mit Leerraum oder Steuerzeichen")
     teile = urllib.parse.urlsplit(url)
+    erlaubte_ports = (None, 443)
     if teile.scheme == "http":
         teile = teile._replace(scheme="https")
+        erlaubte_ports = (None, 80)
     if teile.scheme != "https":
         raise ValueError(f"nur https erlaubt, nicht {teile.scheme or 'ohne Schema'}")
     if teile.hostname != config.OPARL_HOST:
         raise ValueError(f"nur {config.OPARL_HOST} erlaubt, nicht {teile.hostname}")
     if teile.username is not None or teile.password is not None:
         raise ValueError("Adresse mit Benutzerangabe wird nie abgerufen")
-    if teile.port not in (None, 443):
+    if teile.port not in erlaubte_ports:  # .port wirft selbst ValueError bei kaputtem Port
         raise ValueError(f"nur Standard-Port, nicht {teile.port}")
-    for roh in teile.path.split("/"):
-        segment = urllib.parse.unquote(roh).lower()
-        stamm = segment.split(".", 1)[0]
-        if stamm.rstrip("s") in GESPERRTE_PFADE or stamm == "people":
-            raise ValueError(f"Endpunkt {segment} wird nie abgerufen")
-    return urllib.parse.urlunsplit(teile)
+    pfad, query = _voll_dekodiert(teile.path), _voll_dekodiert(teile.query)
+    if not PFAD_ZEICHEN.fullmatch(pfad) or not QUERY_ZEICHEN.fullmatch(query):
+        raise ValueError("Adresse mit unzulaessigem Zeichen im Pfad oder in der Abfrage")
+    for teil in (pfad, query):
+        treffer = GESPERRT.search(teil.lower())
+        if treffer:
+            raise ValueError(f"Endpunkt {treffer.group(1)} wird nie abgerufen")
+    return urllib.parse.urlunsplit(teile._replace(netloc=config.OPARL_HOST))
 
 
 class NurOparlUmleitung(urllib.request.HTTPRedirectHandler):
@@ -42,7 +65,7 @@ class NurOparlUmleitung(urllib.request.HTTPRedirectHandler):
 
     def redirect_request(self, req, fp, code, msg, headers, newurl):
         try:
-            newurl = _pruefe_url(newurl)
+            newurl = pruefe_url(newurl)
         except ValueError as e:
             raise ValueError(f"Umleitung abgelehnt: {e}") from None
         return super().redirect_request(req, fp, code, msg, headers, newurl)
@@ -52,7 +75,7 @@ oeffne = urllib.request.build_opener(NurOparlUmleitung).open
 
 
 def hole_json(url: str, *, oeffne=oeffne, pause_s: float = 1.0) -> dict:
-    url = _pruefe_url(url)
+    url = pruefe_url(url)
     letzter = None
     for versuch in range(VERSUCHE):
         time.sleep(pause_s)

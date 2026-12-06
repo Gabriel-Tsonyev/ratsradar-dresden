@@ -91,19 +91,60 @@ def test_normale_listen_bleiben_erlaubt():
     "https://oparl.dresden.de/bodies/0001/memberships.json?x=1",
 ])
 def test_gehaertete_sperre_lehnt_ab(url):
+    spion = mache_spion()
     with pytest.raises(ValueError):
-        hole_json(url, oeffne=mache_spion(), pause_s=0)
+        hole_json(url, oeffne=spion, pause_s=0)
+    assert spion.aufrufe == 0
 
 
 @pytest.mark.parametrize("url", [
-    "HTTP://oparl.dresden.de/bodies/0001/papers",
-    "https://OPARL.Dresden.de/bodies/0001/papers",
-    "https://oparl.dresden.de:443/bodies/0001/papers",
+    "https://oparl.dresden.de/bodies/0001/people;x=1/1",
+    "https://oparl.dresden.de/bodies/0001/persons;jsessionid=a",
+    "https://oparl.dresden.de/bodies/0001/people%2F1",
+    "https://oparl.dresden.de/bodies/0001%2Fpeople%2F1",
+    "https://oparl.dresden.de/bodies/0001/%2Fpeople",
+    "https://oparl.dresden.de/bodies/0001\\people\\1",
+    "https://oparl.dresden.de/bodies/0001%5Cpeople%5C1",
+    "https://oparl.dresden.de/bodies/0001/%2570eople/1",
+    "https://oparl.dresden.de/bodies/0001/people%00",
+    "https://oparl.dresden.de/bodies/0001/people%20",
+    "https://oparl.dresden.de/bodies/0001/person%3Fx",
+    "https://oparl.dresden.de/bodies/0001/person%23x",
+    "https://oparl.dresden.de/bodies/0001/person:1",
+    "https://oparl.dresden.de/bodies/0001/person-1",
+    "https://oparl.dresden.de/bodies/0001/person_list",
+    "https://oparl.dresden.de/bodies/0001/.people",
+    "https://oparl.dresden.de/bodies/0001/peoples",
+    "https://oparl.dresden.de/bodies/0001/per%C5%BFon",
+    "https://oparl.dresden.de/bodies/0001/%EF%BD%90eople",
+    "https://oparl.dresden.de/bodies/0001/papers?type=person",
+    "https://oparl.dresden.de/oparl.php?path=/bodies/0001/people",
+    "https://oparl.dresden.de?people",
+    "https://opa\trl.dresden.de/bodies",
+    " https://oparl.dresden.de/bodies",
+    "https://oparl.dresden.de:abc/x",
 ])
-def test_gleichwertige_schreibweisen_bleiben_erlaubt_und_werden_https(url):
+def test_umgehungen_der_personensperre_werden_abgelehnt(url):
+    spion = mache_spion()
+    with pytest.raises(ValueError):
+        hole_json(url, oeffne=spion, pause_s=0)
+    assert spion.aufrufe == 0
+
+
+@pytest.mark.parametrize("url, erwartet", [
+    ("HTTP://oparl.dresden.de/bodies/0001/papers", "https://oparl.dresden.de/bodies/0001/papers"),
+    ("http://oparl.dresden.de:80/bodies/0001/papers", "https://oparl.dresden.de/bodies/0001/papers"),
+    ("https://OPARL.Dresden.de/bodies/0001/papers", "https://oparl.dresden.de/bodies/0001/papers"),
+    ("https://oparl.dresden.de:443/bodies/0001/papers", "https://oparl.dresden.de/bodies/0001/papers"),
+    ("https://oparl.dresden.de/bodies/0001/papers?page=2&modified_since=2024-01-01T00%3A00%3A00",
+     "https://oparl.dresden.de/bodies/0001/papers?page=2&modified_since=2024-01-01T00%3A00%3A00"),
+    ("https://oparl.dresden.de/bodies/0001/files/7/Personalentwicklung.pdf",
+     "https://oparl.dresden.de/bodies/0001/files/7/Personalentwicklung.pdf"),
+])
+def test_gleichwertige_schreibweisen_bleiben_erlaubt_und_werden_https(url, erwartet):
     spion = mache_spion()
     hole_json(url, oeffne=spion, pause_s=0)
-    assert spion.url.startswith("https://")
+    assert spion.url == erwartet
 
 
 def test_pdf_erstadresse_durchlaeuft_dieselbe_sperre(tmp_path):
