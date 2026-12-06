@@ -36,7 +36,7 @@ def main() -> None:
     con = db.verbinde(config.DB_PFAD)
     b = bericht(con)
     b["stand"] = time.strftime("%Y-%m-%d %H:%M")
-    b["abrufstand"] = {l: s for l, _, s in con.execute("select * from abrufstand")}
+    b["abrufstand"] = dict(con.execute("select liste, stand from abrufstand"))
     b["anzahl"] = {t: con.execute(f"select count(*) from {t}").fetchone()[0] for t in ("vorlage", "beratung", "top", "sitzung")}
     b["im_umfang"] = con.execute("select count(*) from vorlage where im_umfang = 1").fetchone()[0]
     config.DATEN.joinpath("zaehlbericht.json").write_text(json.dumps(b, ensure_ascii=False, indent=1), encoding="utf-8")

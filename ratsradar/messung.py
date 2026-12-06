@@ -105,19 +105,27 @@ def auswerten(con, zeilen: list[dict], prompt_fassung: str) -> dict:
 
 
 def _sperre(con, stand: str) -> None:
-    con.execute("create table if not exists messsperre(satz text primary key, stand text)")
     con.execute("insert or ignore into messsperre values ('test', ?)", (stand,))
     con.commit()
 
 
+def sperre_nachtragen(con, zielpfad: Path) -> bool:
+    """Messung aus der Zeit vor der Datenbank-Sperre: Sperre nachtragen, damit Loeschen der Datei nicht hilft."""
+    if not zielpfad.exists():
+        return False
+    try:
+        stand = json.loads(zielpfad.read_text(encoding="utf-8")).get("stand") or "unbekannt"
+    except (ValueError, AttributeError):
+        stand = "unbekannt"
+    _sperre(con, stand)
+    return True
+
+
 def messe_test(con, labelpfad: Path, zielpfad: Path, *, prompt_fassung: str | None = None) -> dict:
-    con.execute("create table if not exists messsperre(satz text primary key, stand text)")
     gesperrt = con.execute("select stand from messsperre where satz = 'test'").fetchone()
     if gesperrt:
-        raise FileExistsError(f"Test-Satz bereits gemessen am {gesperrt[0]}: der Test-Satz wird genau einmal gemessen")
-    if zielpfad.exists():
-        # Messung aus der Zeit vor der Datenbank-Sperre: Sperre nachtragen, damit Loeschen der Datei nicht hilft.
-        _sperre(con, "vor Sperre")
+        raise FileExistsError(f"Test-Satz bereits gemessen (Stand {gesperrt[0]}): der Test-Satz wird genau einmal gemessen")
+    if sperre_nachtragen(con, zielpfad):
         raise FileExistsError(f"{zielpfad} existiert: der Test-Satz wird genau einmal gemessen")
     if prompt_fassung is None:
         from .klassifikation import PROMPT_FASSUNG
@@ -134,7 +142,9 @@ def messe_test(con, labelpfad: Path, zielpfad: Path, *, prompt_fassung: str | No
         **a,
     }
     zielpfad.parent.mkdir(parents=True, exist_ok=True)
-    zielpfad.write_text(json.dumps(ergebnis, ensure_ascii=False, indent=1), encoding="utf-8")
+    tmp = zielpfad.with_suffix(".part")  # kein halb geschriebenes messung.json, das den Satz sperrt
+    tmp.write_text(json.dumps(ergebnis, ensure_ascii=False, indent=1), encoding="utf-8")
+    tmp.replace(zielpfad)
     _sperre(con, ergebnis["stand"])
     return ergebnis
 
@@ -146,6 +156,7 @@ def main() -> None:
     from . import db
     from .klassifikation import PROMPT_FASSUNG
     con = db.verbinde(config.DB_PFAD)
+    sperre_nachtragen(con, config.EXPORT / "messung.json")
     if sys.argv[1:] == ["test"]:
         r = messe_test(con, config.LABEL_DATEI, config.EXPORT / "messung.json")
     else:

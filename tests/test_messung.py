@@ -97,12 +97,29 @@ def test_geloeschte_messdatei_erlaubt_keine_zweite_messung(tmp_path, con, labels
 
 def test_vorhandene_messdatei_traegt_sperre_in_datenbank_nach(tmp_path, con, labels):
     ziel = tmp_path / "messung.json"
-    ziel.write_text("{}", encoding="utf-8")
+    ziel.write_text('{"stand": "2026-12-05"}', encoding="utf-8")
     with pytest.raises(FileExistsError):
         messe_test(con, labels, ziel, prompt_fassung="fassungA")
     ziel.unlink()
-    with pytest.raises(FileExistsError, match="bereits gemessen"):
+    with pytest.raises(FileExistsError, match="2026-12-05"):
         messe_test(con, labels, ziel, prompt_fassung="fassungA")
+
+
+def test_sperre_nachtragen_ohne_messung(tmp_path, con):
+    from ratsradar.messung import sperre_nachtragen
+    ziel = tmp_path / "messung.json"
+    assert sperre_nachtragen(con, ziel) is False
+    ziel.write_text("kaputt", encoding="utf-8")
+    assert sperre_nachtragen(con, ziel) is True
+    assert con.execute("select stand from messsperre").fetchone() == ("unbekannt",)
+
+
+def test_gescheiterte_messung_setzt_keine_sperre(tmp_path, con, labels):
+    con.execute("delete from klasse where vorlage_id = 'p3'")
+    with pytest.raises(ValueError):
+        messe_test(con, labels, tmp_path / "messung.json", prompt_fassung="fassungA")
+    assert con.execute("select count(*) from messsperre").fetchone() == (0,)
+    assert not (tmp_path / "messung.json").exists()
 
 
 def test_messung_inhalt(tmp_path, con, labels):

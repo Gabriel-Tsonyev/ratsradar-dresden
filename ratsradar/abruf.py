@@ -34,6 +34,9 @@ def lauf(liste: str, max_seiten: int | None, pause_s: float, neu: bool, max_minu
         nr = stand[2]
     else:
         nr = len(list(ablage.glob("*.json")))
+    if neu:
+        # Alter Stand "fertig" darf einen abgebrochenen Neulauf nicht als vollstaendig ausgeben.
+        db.merke_stand(con, liste, None, "laeuft", nr)
     zeilen = 0
     t0 = time.time()
     for i, (url, seite) in enumerate(seiten(start_url(liste, pause_s), ab_url=ab_url,

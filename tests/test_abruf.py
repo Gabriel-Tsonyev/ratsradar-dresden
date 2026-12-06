@@ -41,8 +41,30 @@ def test_abbruch_zwischen_rohseite_und_stand_legt_keine_rohseite_doppelt_ab(umge
         abruf.lauf("agendaitems", None, 0, False)
     monkeypatch.setattr(db, "merke_stand", echt)
     abruf.lauf("agendaitems", None, 0, False)
-    dateien = sorted(p.name for p in (umgebung / "roh" / "agendaitems").glob("*.json"))
+    ablage = umgebung / "roh" / "agendaitems"
+    dateien = sorted(p.name for p in ablage.glob("*.json"))
     assert dateien == ["000001.json", "000002.json", "000003.json"]
+    assert '"a2"' in (ablage / "000002.json").read_text(encoding="utf-8")
+    assert db.lies_stand(db.verbinde(config.DB_PFAD), "agendaitems") == (None, "fertig", 3)
+
+
+def test_abbruch_im_neuen_lauf_wird_wieder_aufgenommen_statt_als_fertig_zu_gelten(umgebung, monkeypatch):
+    abruf.lauf("agendaitems", None, 0, False)
+    echt = db.merke_stand
+
+    def bricht_nach_erster_seite(con, liste, naechste, stand, seiten=None):
+        if naechste == "u2":
+            raise RuntimeError
+        return echt(con, liste, naechste, stand, seiten)
+
+    monkeypatch.setattr(db, "merke_stand", bricht_nach_erster_seite)
+    with pytest.raises(RuntimeError):
+        abruf.lauf("agendaitems", None, 0, True)
+    monkeypatch.setattr(db, "merke_stand", echt)
+    abruf.lauf("agendaitems", None, 0, False)
+    ablage = umgebung / "roh" / "agendaitems"
+    assert len(list(ablage.glob("*.json"))) == 6
+    assert db.lies_stand(db.verbinde(config.DB_PFAD), "agendaitems") == (None, "fertig", 6)
 
 
 def test_vollstaendiger_lauf_merkt_seitenzahl(umgebung):

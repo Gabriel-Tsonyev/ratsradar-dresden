@@ -14,6 +14,7 @@ create table if not exists abrufstand(liste text primary key, naechste_url text,
 create table if not exists klasse(
   vorlage_id text primary key, mobilitaet integer, unterthema text, ohne_volltext integer, kennzeichen text,
   fehler text, prompt_fassung text, sekunden real, tokens_ein integer, tokens_aus integer, kosten_usd real);
+create table if not exists messsperre(satz text primary key, stand text);
 """
 
 

@@ -54,6 +54,19 @@ def test_anteil_gefuellt_je_jahr(con_mit_tops):
     assert bericht(con_mit_tops)["anteil_ergebnis_gefuellt_je_jahr"] == {"2025": 1.0, "2026": 0.75}
 
 
+def test_main_mit_gefuelltem_abrufstand(tmp_path, monkeypatch):
+    import json
+
+    from ratsradar import config, db, zaehlung
+    monkeypatch.setattr(config, "DB_PFAD", tmp_path / "t.sqlite")
+    monkeypatch.setattr(config, "DATEN", tmp_path)
+    con = verbinde(config.DB_PFAD)
+    db.merke_stand(con, "papers", None, "fertig", 7)
+    zaehlung.main()
+    b = json.loads((tmp_path / "zaehlbericht.json").read_text(encoding="utf-8"))
+    assert b["abrufstand"] == {"papers": "fertig"}
+
+
 def test_leere_datenbank_stuerzt_nicht_ab():
     b = bericht(verbinde(":memory:"))
     assert b["anteil_mit_hauptdatei"] is None and b["ergebniswerte"] == {}
