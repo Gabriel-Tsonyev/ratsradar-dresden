@@ -170,10 +170,18 @@ TYPEN_ROH = ["Vorlage", "Vorlage OB", "Vorlage VOB", "Vorlage VOL", "Vorlage VOF
     ("Vorlage VOB", "Vorlage VOB"), ("Vorlage VOL", "Vorlage VOL"), ("Vorlage OB", "Vorlage OB"),
     ("Vorlage B-/VB-Pläne/FNP-Änderungen", "Vorlage B-/VB-Pläne/FNP-Änderungen"),
     ("Vorlage Neuartig", "Vorlage sonstige"), ("EILT-Vorlage OB", "EILT-Vorlage"),
+    ("Vorlage STB", "Vorlage STB"), ("Vorlage OS", "Vorlage OS"), ("Antrag Ortschaft", "Antrag Ortschaft"),
+    ("Antrag SBR", "Antrag SBR"),
 ])
 def test_csv_typ_kuerzt_auf_oberbegriffe(roh, kurz):
     from ratsradar.export import csv_typ
     assert csv_typ(roh) == kurz
+
+
+def test_csv_typ_ausserhalb_des_umfangs_ist_klarer_fehler():
+    from ratsradar.export import csv_typ
+    with pytest.raises(ValueError, match="Vorlagentyp"):
+        csv_typ("Petition")
 
 
 def test_csv_typ_erhaelt_die_gruppe():

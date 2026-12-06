@@ -68,7 +68,8 @@ def bootstrap_median_abstand(mob: list, rest: list, *, ziehungen: int, startwert
 # Gremium) und ohne Stadtbezirk oder Ortschaft. Positivliste, jeder unbekannte Zusatz faellt weg.
 # gruppe() bleibt aus dem Oberbegriff ableitbar (Test test_csv_typ_erhaelt_die_gruppe).
 OHNE_ZUSATZ = ("Vorlage", "Vorlage OB", "Vorlage VOB", "Vorlage VOL", "Vorlage VOF/Konzession",
-               "Vorlage B-/VB-Pläne/FNP-Änderungen", "EILT-Vorlage", "Antrag")
+               "Vorlage B-/VB-Pläne/FNP-Änderungen", "EILT-Vorlage", "Antrag",
+               "Vorlage STB", "Vorlage OS", "Antrag Ortschaft", "Antrag SBR")
 PRAEFIXE = (("Vorlage STB ", "Vorlage STB"), ("Vorlage OS ", "Vorlage OS"), ("Antrag Ortschaft ", "Antrag Ortschaft"),
             ("Antrag SBR ", "Antrag SBR"), ("EILT-Vorlage", "EILT-Vorlage"), ("Antrag", "Antrag"),
             ("Vorlage", "Vorlage sonstige"))
@@ -78,7 +79,10 @@ CSV_TYPEN = tuple(dict.fromkeys([*OHNE_ZUSATZ, *(kurz for _, kurz in PRAEFIXE)])
 def csv_typ(vorlagentyp: str) -> str:
     if vorlagentyp in OHNE_ZUSATZ:
         return vorlagentyp
-    return next(kurz for praefix, kurz in PRAEFIXE if vorlagentyp.startswith(praefix))
+    for praefix, kurz in PRAEFIXE:
+        if vorlagentyp.startswith(praefix):
+            return kurz
+    raise ValueError(f"Vorlagentyp ausserhalb des Umfangs: {vorlagentyp!r}")
 
 
 def gruppe(vorlagentyp: str) -> str:
