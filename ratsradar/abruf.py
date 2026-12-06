@@ -28,7 +28,12 @@ def lauf(liste: str, max_seiten: int | None, pause_s: float, neu: bool, max_minu
         print(f"{liste}: bereits vollstaendig abgerufen, --neu fuer erneuten Lauf")
         return
     ab_url = None if neu or not stand else stand[0]
-    nr = len(list(ablage.glob("*.json")))
+    # Nummer aus dem gemerkten Stand: bricht ein Lauf zwischen Rohseite und Stand ab, wird die Seite
+    # beim naechsten Lauf ueberschrieben statt ein zweites Mal abgelegt. Alter Stand ohne Zahl: Dateien zaehlen.
+    if stand and not neu and stand[2] is not None:
+        nr = stand[2]
+    else:
+        nr = len(list(ablage.glob("*.json")))
     zeilen = 0
     t0 = time.time()
     for i, (url, seite) in enumerate(seiten(start_url(liste, pause_s), ab_url=ab_url,
@@ -37,7 +42,7 @@ def lauf(liste: str, max_seiten: int | None, pause_s: float, neu: bool, max_minu
         (ablage / f"{nr:06d}.json").write_text(json.dumps(seite, ensure_ascii=False), encoding="utf-8")
         zeilen += SCHREIBER[liste](con, seite)
         naechste = (seite.get("links") or {}).get("next")
-        db.merke_stand(con, liste, naechste, "laeuft" if naechste else "fertig")
+        db.merke_stand(con, liste, naechste, "laeuft" if naechste else "fertig", nr)
         if i % 50 == 0:
             print(f"{liste}: {i} Seiten, {zeilen} Zeilen, {time.time() - t0:.0f} s", flush=True)
         if max_seiten and i >= max_seiten:

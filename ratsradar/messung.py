@@ -104,8 +104,20 @@ def auswerten(con, zeilen: list[dict], prompt_fassung: str) -> dict:
     }
 
 
+def _sperre(con, stand: str) -> None:
+    con.execute("create table if not exists messsperre(satz text primary key, stand text)")
+    con.execute("insert or ignore into messsperre values ('test', ?)", (stand,))
+    con.commit()
+
+
 def messe_test(con, labelpfad: Path, zielpfad: Path, *, prompt_fassung: str | None = None) -> dict:
+    con.execute("create table if not exists messsperre(satz text primary key, stand text)")
+    gesperrt = con.execute("select stand from messsperre where satz = 'test'").fetchone()
+    if gesperrt:
+        raise FileExistsError(f"Test-Satz bereits gemessen am {gesperrt[0]}: der Test-Satz wird genau einmal gemessen")
     if zielpfad.exists():
+        # Messung aus der Zeit vor der Datenbank-Sperre: Sperre nachtragen, damit Loeschen der Datei nicht hilft.
+        _sperre(con, "vor Sperre")
         raise FileExistsError(f"{zielpfad} existiert: der Test-Satz wird genau einmal gemessen")
     if prompt_fassung is None:
         from .klassifikation import PROMPT_FASSUNG
@@ -123,6 +135,7 @@ def messe_test(con, labelpfad: Path, zielpfad: Path, *, prompt_fassung: str | No
     }
     zielpfad.parent.mkdir(parents=True, exist_ok=True)
     zielpfad.write_text(json.dumps(ergebnis, ensure_ascii=False, indent=1), encoding="utf-8")
+    _sperre(con, ergebnis["stand"])
     return ergebnis
 
 

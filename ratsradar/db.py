@@ -17,7 +17,8 @@ create table if not exists klasse(
 """
 
 
-NEUE_SPALTEN = {"vorlage": [("volltext_url", "text"), ("volltext_quelle", "text")]}
+NEUE_SPALTEN = {"vorlage": [("volltext_url", "text"), ("volltext_quelle", "text")],
+                "abrufstand": [("seiten", "integer")]}
 
 
 def verbinde(pfad) -> sqlite3.Connection:
@@ -99,10 +100,12 @@ def schreibe_klasse(con, vorlage_id: str, ergebnis, kennzeichen: str | None, pro
     con.commit()
 
 
-def merke_stand(con, liste: str, naechste_url: str | None, stand: str) -> None:
-    con.execute("insert or replace into abrufstand values (?,?,?)", (liste, naechste_url, stand))
+def merke_stand(con, liste: str, naechste_url: str | None, stand: str, seiten: int | None = None) -> None:
+    """seiten = Zahl der Rohseiten, die zu diesem Stand gehoeren (Wiederaufnahme ueberschreibt danach)."""
+    con.execute("insert or replace into abrufstand (liste, naechste_url, stand, seiten) values (?,?,?,?)",
+                (liste, naechste_url, stand, seiten))
     con.commit()
 
 
-def lies_stand(con, liste: str) -> tuple[str | None, str | None] | None:
-    return con.execute("select naechste_url, stand from abrufstand where liste = ?", (liste,)).fetchone()
+def lies_stand(con, liste: str) -> tuple[str | None, str | None, int | None] | None:
+    return con.execute("select naechste_url, stand, seiten from abrufstand where liste = ?", (liste,)).fetchone()

@@ -86,6 +86,25 @@ def test_test_satz_wird_nur_einmal_gemessen(tmp_path, con, labels):
         messe_test(con, labels, tmp_path / "messung.json", prompt_fassung="fassungA")
 
 
+def test_geloeschte_messdatei_erlaubt_keine_zweite_messung(tmp_path, con, labels):
+    ziel = tmp_path / "messung.json"
+    messe_test(con, labels, ziel, prompt_fassung="fassungA")
+    ziel.unlink()
+    with pytest.raises(FileExistsError, match="bereits gemessen"):
+        messe_test(con, labels, ziel, prompt_fassung="fassungA")
+    assert not ziel.exists()
+
+
+def test_vorhandene_messdatei_traegt_sperre_in_datenbank_nach(tmp_path, con, labels):
+    ziel = tmp_path / "messung.json"
+    ziel.write_text("{}", encoding="utf-8")
+    with pytest.raises(FileExistsError):
+        messe_test(con, labels, ziel, prompt_fassung="fassungA")
+    ziel.unlink()
+    with pytest.raises(FileExistsError, match="bereits gemessen"):
+        messe_test(con, labels, ziel, prompt_fassung="fassungA")
+
+
 def test_messung_inhalt(tmp_path, con, labels):
     messe_test(con, labels, tmp_path / "messung.json", prompt_fassung="fassungA")
     r = json.loads((tmp_path / "messung.json").read_text(encoding="utf-8"))
