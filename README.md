@@ -4,7 +4,7 @@
 
 ## Befund
 
-**Vorlagen zur Mobilität laufen schneller durch den Dresdner Stadtrat.** Vom Vorlagendatum bis zur letzten Beratung mit Ergebnis vergehen im Median 20 Tage (n = 369), bei allen übrigen Vorlagen 30 Tage (n = 3.463). Zeitraum 2024 bis 2026, Datenstand 2026-12-05.
+**Vorlagen zur Mobilität laufen schneller durch den Dresdner Stadtrat.** Vom Vorlagendatum bis zur letzten Beratung mit einem Ergebnis außer Vertagung vergehen im Median 20 Tage (n = 369), bei allen übrigen Vorlagen 30 Tage (n = 3.463). Zeitraum 2024 bis 2026, Datenstand 2026-12-05.
 
 Der Abstand bleibt innerhalb der Vorlagentypen bestehen, außer bei Vergaben:
 
@@ -83,6 +83,6 @@ python -m pytest
 
 Quelle: OParl-Schnittstelle der Landeshauptstadt Dresden, `https://oparl.dresden.de`. Lizenzfeld der Schnittstelle: `https://www.govdata.de/dl-de/zero-2-0`. Abgerufen am 04. und 05.12.2026, Datenstand 2026-12-05. Die Endpunkte für Personen und Mitgliedschaften wurden nicht abgerufen.
 
-Das Repository enthält keine Titel, keine PDF-Texte, keine PDFs und keine Namen. [export/vorlagen.csv](export/vorlagen.csv) enthält je Vorlage nur OParl-Kennung, Datum, Vorlagentyp, Themenklasse und Kennzahlen; daraus lassen sich die Durchlaufzeiten, ihre Mediane und das Bootstrap-Intervall nachrechnen. Messwerte, Laufzeit, Token und Kosten stehen in [export/messung.json](export/messung.json) und [export/kennzahlen.json](export/kennzahlen.json); die Gegenrechnung mit dem Titel-Muster braucht die lokale SQLite.
+Das Repository enthält keine Titel, keine PDF-Texte, keine PDFs und keine Namen. [export/vorlagen.csv](export/vorlagen.csv) enthält je Vorlage nur OParl-Kennung, Datum, Vorlagentyp, Themenklasse und Kennzahlen; daraus lassen sich die Mediane der Durchlaufzeit und das Bootstrap-Intervall nachrechnen. Messwerte, Laufzeit, Token und Kosten stehen in [export/messung.json](export/messung.json) und [export/kennzahlen.json](export/kennzahlen.json); die Gegenrechnung mit dem Titel-Muster braucht die lokale SQLite.
 
 Der Code steht unter der MIT-Lizenz ([LICENSE](LICENSE)). Für die Daten gilt das Lizenzfeld der Schnittstelle oben.
