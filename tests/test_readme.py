@@ -48,6 +48,12 @@ def test_befund_und_messwerte_wie_im_export():
     assert not fehlt, fehlt
 
 
+def test_readme_nennt_ausschluss_unplausibler_daten():
+    seite = README.read_text(encoding="utf-8")
+    k = json.loads(KENN.read_text(encoding="utf-8"))
+    assert f"{k['ausgeschlossen_datum_nach_sitzung']} Vorlagen" in seite and "vor dem Vorlagendatum" in seite
+
+
 def test_readme_ohne_agent_etikett_und_ohne_gedankenstriche():
     seite = README.read_text(encoding="utf-8")
     assert "Agent" not in seite and "–" not in seite and "—" not in seite

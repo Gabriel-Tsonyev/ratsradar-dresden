@@ -52,8 +52,11 @@ def je_vorlage(datum: str, beratungen: list[dict]) -> dict:
     klassen = [(b.get("beginn") or "", klasse(b.get("ergebnis"))) for b in beratungen]
     vertagungen = sum(1 for _, k in klassen if k == "vertagt")
     final = sorted((beginn, k) for beginn, k in klassen if beginn and k not in (None, "vertagt"))
+    # Gabriel, 06.12.2026: Sitzung vor dem Vorlagendatum = Datum unplausibel, keine Durchlaufzeit.
+    nach_sitzung = bool(datum) and any(beginn and beginn[:10] < datum[:10] for beginn, _ in klassen)
+    basis = {"anzahl_gremien": len(gremien), "vertagungen": vertagungen, "datum_nach_sitzung": nach_sitzung}
     if not final or not datum:
-        return {"durchlaufzeit_tage": None, "anzahl_gremien": len(gremien), "vertagungen": vertagungen, "ergebnis": "offen"}
+        return {"durchlaufzeit_tage": None, **basis, "ergebnis": "offen"}
     beginn, k = final[-1]
-    tage = (date.fromisoformat(beginn[:10]) - date.fromisoformat(datum[:10])).days
-    return {"durchlaufzeit_tage": tage, "anzahl_gremien": len(gremien), "vertagungen": vertagungen, "ergebnis": k}
+    tage = None if nach_sitzung else (date.fromisoformat(beginn[:10]) - date.fromisoformat(datum[:10])).days
+    return {"durchlaufzeit_tage": tage, **basis, "ergebnis": k}

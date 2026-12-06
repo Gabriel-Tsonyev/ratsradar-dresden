@@ -88,6 +88,17 @@ def test_kennzeichen_werden_gezaehlt(tmp_path, con_voll):
     assert k["volltext_kennzeichen"] == {"text": 3, "pdf_ohne_text": 1}
 
 
+def test_datum_nach_sitzung_wird_gezaehlt_und_nicht_gemessen(tmp_path, con_voll):
+    # Vorlage 0 (beschlossen am 11.01.) bekommt ein Datum nach der Sitzung
+    con_voll.execute("update vorlage set datum = '2025-01-20' where oparl_id like '%/0'")
+    schreibe(con_voll, tmp_path, "2026-12-13")
+    k = json.loads((tmp_path / "kennzahlen.json").read_text(encoding="utf-8"))
+    assert k["ausgeschlossen_datum_nach_sitzung"] == 1
+    assert k["durchlaufzeit_tage"]["gesamt"]["n"] == 1 and k["ergebnisse"]["beschlossen"] == 2
+    zeilen = {z["oparl_id"][-1]: z for z in csv.DictReader(open(tmp_path / "vorlagen.csv", encoding="utf-8"))}
+    assert zeilen["0"]["durchlaufzeit_tage"] == ""
+
+
 def test_kennzahlen_werte(tmp_path, con_voll):
     schreibe(con_voll, tmp_path, "2026-12-13")
     k = json.loads((tmp_path / "kennzahlen.json").read_text(encoding="utf-8"))

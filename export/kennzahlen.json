@@ -7,19 +7,19 @@
  "vorlagen_im_umfang": 3943,
  "durchlaufzeit_tage": {
   "gesamt": {
-   "n": 3872,
+   "n": 3832,
    "median": 29.0,
    "q1": 15.0,
-   "q3": 47.25
+   "q3": 48.0
   },
   "mobilitaet": {
-   "n": 373,
+   "n": 369,
    "median": 20,
    "q1": 14.0,
    "q3": 37.0
   },
   "nicht_mobilitaet": {
-   "n": 3499,
+   "n": 3463,
    "median": 30,
    "q1": 15.0,
    "q3": 48.0
@@ -42,14 +42,14 @@
   },
   "sonstige Vorlage": {
    "mobilitaet": {
-    "n": 233,
-    "median": 25,
-    "q1": 13.0,
+    "n": 229,
+    "median": 26,
+    "q1": 14.0,
     "q3": 40.0
    },
    "nicht_mobilitaet": {
-    "n": 2909,
-    "median": 33,
+    "n": 2876,
+    "median": 33.0,
     "q1": 19.0,
     "q3": 49.0
    }
@@ -62,13 +62,14 @@
     "q3": 100.0
    },
    "nicht_mobilitaet": {
-    "n": 169,
-    "median": 69,
-    "q1": 28.0,
+    "n": 166,
+    "median": 69.0,
+    "q1": 30.25,
     "q3": 140.0
    }
   }
  },
+ "ausgeschlossen_datum_nach_sitzung": 44,
  "anteil_mit_vertagung": 0.0664,
  "anteil_mit_vertagung_mobilitaet": 0.0895,
  "ergebnisse": {

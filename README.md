@@ -4,13 +4,13 @@
 
 ## Befund
 
-**Vorlagen zur Mobilität laufen schneller durch den Dresdner Stadtrat.** Von der Vorlage bis zur abschließenden Beratung vergehen im Median 20 Tage (n = 373), bei allen übrigen Vorlagen 30 Tage (n = 3.499). Zeitraum 2024 bis 2026, Datenstand 2026-12-05.
+**Vorlagen zur Mobilität laufen schneller durch den Dresdner Stadtrat.** Von der Vorlage bis zur abschließenden Beratung vergehen im Median 20 Tage (n = 369), bei allen übrigen Vorlagen 30 Tage (n = 3.463). Zeitraum 2024 bis 2026, Datenstand 2026-12-05.
 
 Der Abstand bleibt innerhalb der Vorlagentypen bestehen, außer bei Vergaben:
 
 | Gruppe | Mobilität, Median Tage | übrige, Median Tage |
 |---|---|---|
-| sonstige Vorlage | 25 | 33 |
+| sonstige Vorlage | 26 | 33 |
 | Antrag | 41 | 69 |
 | Vergabe (VOB/VOL) | 14 | 15 |
 
@@ -51,6 +51,7 @@ Kennzahlen je Vorlage: Durchlaufzeit vom Vorlagendatum bis zur letzten Beratung 
 - **Referenz von einem Modell.** Siehe oben. Zwei Modelle einer Familie können dieselben Fehler teilen.
 - **Geschichtete Stichprobe.** 50 Vorlagen wurden nach Titel-Muster gezogen, 50 zufällig. Von den 30 Mobilitätsvorlagen im Test-Satz kommen nur 2 aus der Zufallsschicht. Der Recall bei Vorlagen ohne passenden Titel ruht damit auf sehr wenigen Fällen.
 - **Volltext.** Die meisten Vorlagen haben kein Hauptdokument; dann wird die erste PDF-Anlage gelesen, die nicht immer die Vorlage selbst ist. Ohne lesbaren Text entscheidet das Modell aus Titel und Vorlagentyp (5,6 % der Vorlagen).
+- **Unplausible Vorlagendaten.** Bei 44 Vorlagen liegt mindestens eine Sitzung vor dem Vorlagendatum, fast alle sind Vorlagen von Ortschaftsräten. Für sie wird keine Durchlaufzeit gerechnet, Ergebnis und Gremien zählen weiter. Wie oft das Datum zu spät liegt, ohne dass eine Sitzung davor liegt, lässt sich aus den Daten nicht erkennen.
 - **Schnelligkeit ist nicht Qualität.** Die Durchlaufzeit misst den Weg durch die Gremien, nicht die Umsetzung.
 - **Modell-Läufe über Claude Code.** Die Klassifikation lief als `claude -p` über ein Claude-Team-Konto, nicht über einen eigenen API-Schlüssel. Nachstellen mit eigenem Zugang: Claude Code installieren und anmelden, dann die Befehle unten. Der genaue Aufruf steht in [ratsradar/klassifikation.py](ratsradar/klassifikation.py).
 

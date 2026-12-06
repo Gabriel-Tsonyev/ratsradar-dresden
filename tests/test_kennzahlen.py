@@ -5,7 +5,20 @@ B2 = {"beginn": "2026-11-12T16:00:00+01:00", "gremium_id": "g2", "rolle": "besch
 
 
 def test_durchlaufzeit_bis_letztem_ergebnis():
-    assert je_vorlage("2026-10-01", [B1, B2]) == {"durchlaufzeit_tage": 42, "anzahl_gremien": 2, "vertagungen": 1, "ergebnis": "beschlossen"}
+    assert je_vorlage("2026-10-01", [B1, B2]) == {"durchlaufzeit_tage": 42, "anzahl_gremien": 2, "vertagungen": 1,
+                                                  "ergebnis": "beschlossen", "datum_nach_sitzung": False}
+
+
+def test_vorlagendatum_nach_einer_sitzung_gibt_keine_durchlaufzeit():
+    # Gabriel, 06.12.2026: Liegt irgendeine Sitzung vor dem Vorlagendatum, ist das Datum unplausibel.
+    k = je_vorlage("2026-11-01", [B1, B2])
+    assert k["durchlaufzeit_tage"] is None and k["datum_nach_sitzung"] is True
+    assert k["ergebnis"] == "beschlossen" and k["vertagungen"] == 1
+
+
+def test_sitzung_am_vorlagentag_ist_plausibel():
+    k = je_vorlage("2026-11-12", [B2])
+    assert k["durchlaufzeit_tage"] == 0 and k["datum_nach_sitzung"] is False
 
 
 def test_nur_vertagt_ist_offen():
@@ -14,7 +27,8 @@ def test_nur_vertagt_ist_offen():
 
 
 def test_ohne_beratung_ist_offen():
-    assert je_vorlage("2026-10-01", []) == {"durchlaufzeit_tage": None, "anzahl_gremien": 0, "vertagungen": 0, "ergebnis": "offen"}
+    assert je_vorlage("2026-10-01", []) == {"durchlaufzeit_tage": None, "anzahl_gremien": 0, "vertagungen": 0,
+                                            "ergebnis": "offen", "datum_nach_sitzung": False}
 
 
 def test_unbekanntes_ergebnis_bleibt_sichtbar():

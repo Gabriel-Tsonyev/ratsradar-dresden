@@ -77,6 +77,7 @@ def kennzahlen(z: list[dict], stand_datum: str) -> dict:
                                              if x["mobilitaet"] == 0 and x["durchlaufzeit_tage"] is not None]),
         },
         "durchlaufzeit_je_gruppe": _je_gruppe(klass),
+        "ausgeschlossen_datum_nach_sitzung": sum(x["datum_nach_sitzung"] for x in z),
         "anteil_mit_vertagung": round(sum(x["vertagungen"] > 0 for x in z) / n, 4) if n else None,
         "anteil_mit_vertagung_mobilitaet": round(sum(x["vertagungen"] > 0 for x in mob) / len(mob), 4) if mob else None,
         "ergebnisse": dict(Counter(x["ergebnis"] for x in z).most_common()),
