@@ -69,13 +69,20 @@ def _zeige(z: dict, text: str | None, ab: int, rest: int) -> None:
     print("m = mehr Text   u = letzte Eingabe zuruecknehmen   q = beenden (gespeichert ist schon)")
 
 
+def pfad_aus(argumente: list[str]) -> Path:
+    """Label-Datei aus dem ersten Argument (z. B. labels/handprobe.csv), sonst labels/stichprobe.csv."""
+    return Path(argumente[0]) if argumente else PFAD
+
+
 def main() -> None:
-    zeilen = lies(PFAD)
+    import sys
+    pfad = pfad_aus(sys.argv[1:])
+    zeilen = lies(pfad)
     letzte = []
     while True:
         offen = {z["oparl_id"]: z for z in offene(zeilen)}
         if not offen:
-            print("Alle 100 gelabelt. Datei:", PFAD)
+            print(f"Alle {len(zeilen)} gelabelt. Datei:", pfad)
             return
         z = offen[reihenfolge(list(offen))[0]]
         text = None
@@ -94,7 +101,7 @@ def main() -> None:
             if e == "u":
                 if letzte:
                     setze(zeilen, letzte.pop(), "", "")
-                    speichere(zeilen, PFAD)
+                    speichere(zeilen, pfad)
                     print("Zurueckgenommen.")
                 break
             w = werte_eingabe(e)
@@ -102,7 +109,7 @@ def main() -> None:
                 print("Ungueltig. Beispiele: 0   oder   1 3")
                 continue
             setze(zeilen, z["oparl_id"], *w)
-            speichere(zeilen, PFAD)
+            speichere(zeilen, pfad)
             letzte.append(z["oparl_id"])
             break
 

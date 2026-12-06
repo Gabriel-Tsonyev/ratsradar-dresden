@@ -40,6 +40,12 @@ def test_eingabe_ungueltig():
         assert werte_eingabe(e) is None
 
 
+def test_pfad_aus_argument_sonst_stichprobe():
+    from ratsradar.labeln import PFAD, pfad_aus
+    assert pfad_aus([]) == PFAD
+    assert pfad_aus(["labels/handprobe.csv"]).name == "handprobe.csv"
+
+
 def test_speichern_bleibt_lesbar_und_vollstaendig(tmp_path):
     pfad = datei(tmp_path)
     z = lies(pfad)
