@@ -1,6 +1,6 @@
 """Label-Werkzeug fuer labels/stichprobe.csv im Terminal. Speichert nach jeder Vorlage.
 
-Aufruf (im Ordner H:\\Unternehmen\\Code\\Ratsradar):  .venv\\Scripts\\python -X utf8 -m ratsradar.labeln
+Aufruf (im Repository-Ordner):  .venv\\Scripts\\python -X utf8 -m ratsradar.labeln [labels\\handprobe.csv]
 Zeigt nur Titel, Vorlagentyp und den Text, den auch das Modell bekommt. Nie eine Modellausgabe.
 """
 import csv
