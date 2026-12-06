@@ -82,4 +82,6 @@ python -m pytest
 
 Quelle: OParl-Schnittstelle der Landeshauptstadt Dresden, `https://oparl.dresden.de`. Lizenzfeld der Schnittstelle: `https://www.govdata.de/dl-de/zero-2-0`. Abgerufen am 04. und 05.12.2026, Datenstand 2026-12-05. Die Endpunkte für Personen und Mitgliedschaften wurden nicht abgerufen.
 
-Das Repository enthält keine Titel, keine PDF-Texte, keine PDFs und keine Namen. [export/vorlagen.csv](export/vorlagen.csv) enthält je Vorlage nur OParl-Kennung, Datum, Vorlagentyp, Themenklasse und Kennzahlen; daraus lassen sich alle Zahlen dieser Seite nachrechnen.
+Das Repository enthält keine Titel, keine PDF-Texte, keine PDFs und keine Namen. [export/vorlagen.csv](export/vorlagen.csv) enthält je Vorlage nur OParl-Kennung, Datum, Vorlagentyp, Themenklasse und Kennzahlen; daraus lassen sich alle Zahlen dieser Seite nachrechnen, außer der Gegenrechnung mit dem Titel-Muster.
+
+Der Code steht unter der MIT-Lizenz ([LICENSE](LICENSE)). Für die Daten gilt das Lizenzfeld der Schnittstelle oben.
