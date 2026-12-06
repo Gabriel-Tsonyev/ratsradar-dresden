@@ -1,5 +1,10 @@
 import json
+import subprocess
+import sys
+import time
 from types import SimpleNamespace
+
+import pytest
 
 from ratsradar import config
 from ratsradar.klassifikation import Ergebnis, klassifiziere
@@ -62,8 +67,9 @@ def test_volltext_wird_auf_max_zeichen_gekuerzt():
     assert len(spion.eingabe) < config.MAX_ZEICHEN + 500
 
 
-def test_json_liste_statt_objekt_ist_fehler_und_zweiter_versuch():
-    lauf = attrappe([1, 2])
+@pytest.mark.parametrize("antwort", [[1, 2], "text", 5, None])
+def test_json_liste_statt_objekt_ist_fehler_und_zweiter_versuch(antwort):
+    lauf = attrappe(antwort)
     e = klassifiziere("X", "Vorlage OB", "Text", lauf=lauf)
     assert e.mobilitaet is None and e.fehler == "kein JSON-Objekt"
     assert lauf.aufrufe == 2
@@ -78,9 +84,12 @@ def test_timeout_beendet_prozessbaum_und_meldet_timeout():
         returncode = None
 
         def communicate(self, input=None, timeout=None):
-            if timeout is not None:
+            if timeout is not None and not getattr(self, "getoetet", False):
                 raise subprocess.TimeoutExpired("claude", timeout)
             return ("", "")
+
+        def kill(self):
+            self.getoetet = True
 
     beendet = []
     try:
@@ -106,6 +115,89 @@ def test_starte_gibt_ergebnis_wie_run_zurueck():
     r = starte(["claude"], input="x", cwd=".", timeout=1, popen=lambda *a, **kw: Prozess(),
                beende_baum=lambda pid: None)
     assert (r.returncode, r.stdout) == (0, '{"a": 1}')
+
+
+class HaengenderProzess:
+    pid = 4242
+    returncode = None
+
+    def __init__(self):
+        self.getoetet = False
+        self.aufrufe = 0
+
+    def communicate(self, input=None, timeout=None):
+        self.aufrufe += 1
+        self.timeouts = [*getattr(self, "timeouts", []), timeout]
+        raise subprocess.TimeoutExpired("claude", timeout or 0)
+
+    def kill(self):
+        self.getoetet = True
+
+
+def test_fehlschlag_beim_baumabbruch_ergibt_trotzdem_timeout_und_kill():
+    from ratsradar.klassifikation import starte
+    p = HaengenderProzess()
+
+    def kaputt(pid):
+        raise FileNotFoundError("taskkill")
+
+    with pytest.raises(subprocess.TimeoutExpired):
+        starte(["claude"], input="x", cwd=".", timeout=1, popen=lambda *a, **kw: p, beende_baum=kaputt)
+    assert p.getoetet
+
+
+def test_haengende_pipes_nach_abbruch_blockieren_nicht():
+    from ratsradar.klassifikation import starte
+    p = HaengenderProzess()
+    with pytest.raises(subprocess.TimeoutExpired):
+        starte(["claude"], input="x", cwd=".", timeout=1, popen=lambda *a, **kw: p, beende_baum=lambda pid: None)
+    assert p.aufrufe == 2 and all(t is not None for t in p.timeouts)
+
+
+def test_starte_ruft_popen_mit_pipes_utf8_und_cwd():
+    from ratsradar.klassifikation import starte
+    gesehen = {}
+
+    class Prozess:
+        pid = 1
+        returncode = 0
+
+        def communicate(self, input=None, timeout=None):
+            gesehen["input"] = input
+            return ("ok", "")
+
+    def spion(cmd, **kw):
+        gesehen.update(kw)
+        return Prozess()
+
+    starte(["claude"], input="äß€", cwd="ordner", timeout=5, popen=spion, beende_baum=lambda pid: None)
+    assert gesehen["stdin"] == gesehen["stdout"] == gesehen["stderr"] == subprocess.PIPE
+    assert gesehen["encoding"] == "utf-8" and gesehen["cwd"] == "ordner" and gesehen["input"] == "äß€"
+    assert gesehen["shell"] is (sys.platform == "win32")
+
+
+def test_klassifiziere_nutzt_ohne_lauf_den_baumabbruch(monkeypatch):
+    from ratsradar import klassifikation
+    aufrufe = []
+
+    def falsch(cmd, *, input, cwd, timeout):
+        aufrufe.append(timeout)
+        return SimpleNamespace(returncode=0, stdout=json.dumps(ERFOLG), stderr="")
+
+    monkeypatch.setattr(klassifikation, "starte", falsch)
+    e = klassifikation.klassifiziere("X", "Vorlage OB", "Text")
+    assert e.fehler is None and aufrufe == [300]
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="Baumabbruch ueber taskkill")
+def test_echter_enkelprozess_wird_beendet():
+    from ratsradar.klassifikation import _beende_baum, starte
+    enkel = "import time; time.sleep(40)"
+    kind = f"import subprocess, sys; subprocess.run([sys.executable, '-c', {enkel!r}])"
+    t0 = time.time()
+    with pytest.raises(subprocess.TimeoutExpired):
+        starte([sys.executable, "-c", kind], input="", cwd=".", timeout=2, beende_baum=_beende_baum)
+    assert time.time() - t0 < 15
 
 
 def test_aufruf_ohne_bare_mit_schema():

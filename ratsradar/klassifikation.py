@@ -100,29 +100,44 @@ def _tokens(usage: dict) -> tuple[int, int]:
 def _beende_baum(pid: int) -> None:
     # Unter Windows laeuft claude ueber cmd.exe (shell=True); kill() traefe nur cmd.exe, nicht node.
     if sys.platform == "win32":
-        subprocess.run(["taskkill", "/F", "/T", "/PID", str(pid)], capture_output=True)
+        subprocess.run(["taskkill", "/F", "/T", "/PID", str(pid)], capture_output=True, timeout=15)
     else:
         import os
         import signal
-        os.killpg(os.getpgid(pid), signal.SIGKILL)
+        os.killpg(pid, signal.SIGKILL)  # start_new_session: Gruppen-ID = pid
+
+
+def _abbrechen(p, beende_baum) -> None:
+    """Baum beenden; scheitert das, wenigstens den direkten Prozess. Nie die Ursache ueberdecken."""
+    try:
+        beende_baum(p.pid)
+    except (OSError, subprocess.SubprocessError):
+        pass
+    try:
+        p.kill()
+    except OSError:
+        pass
+    try:
+        p.communicate(timeout=10)
+    except (subprocess.TimeoutExpired, OSError, ValueError):
+        pass
 
 
 def starte(cmd, *, input: str, cwd: str, timeout: float, popen=subprocess.Popen,
            beende_baum=_beende_baum) -> subprocess.CompletedProcess:
-    """Wie subprocess.run, beendet bei Zeitueberschreitung aber den ganzen Prozessbaum."""
+    """Wie subprocess.run, beendet bei Zeitueberschreitung und Abbruch aber den ganzen Prozessbaum."""
     win = sys.platform == "win32"
     p = popen(cmd, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
               encoding="utf-8", cwd=cwd, shell=win, start_new_session=not win)
     try:
         out, err = p.communicate(input=input, timeout=timeout)
-    except subprocess.TimeoutExpired:
-        beende_baum(p.pid)
-        p.communicate()
+    except BaseException:  # Timeout, aber auch Strg+C: das Kind laeuft sonst in eigener Sitzung weiter
+        _abbrechen(p, beende_baum)
         raise
     return subprocess.CompletedProcess(cmd, p.returncode, out, err)
 
 
-def _lauf_standard(cmd, *, input, cwd, timeout, **_):
+def _lauf_standard(cmd, *, input, cwd, timeout):
     return starte(cmd, input=input, cwd=cwd, timeout=timeout)
 
 
@@ -139,8 +154,7 @@ def klassifiziere(titel: str, vorlagentyp: str, volltext: str | None, *, lauf=_l
     for _ in range(VERSUCHE):
         t0 = time.time()
         try:
-            r = lauf(cmd, input=text, capture_output=True, text=True, encoding="utf-8",
-                     cwd=str(config.DATEN / "leer"), timeout=300, shell=(sys.platform == "win32"))
+            r = lauf(cmd, input=text, cwd=str(config.DATEN / "leer"), timeout=300)
         except subprocess.TimeoutExpired:
             sekunden += time.time() - t0
             fehler = "timeout"
