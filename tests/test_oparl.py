@@ -125,10 +125,40 @@ def test_gehaertete_sperre_lehnt_ab(url):
     "https://oparl.dresden.de:abc/x",
 ])
 def test_umgehungen_der_personensperre_werden_abgelehnt(url):
+    from ratsradar.oparl import AdresseAbgelehnt
     spion = mache_spion()
-    with pytest.raises(ValueError):
+    with pytest.raises(AdresseAbgelehnt):
         hole_json(url, oeffne=spion, pause_s=0)
     assert spion.aufrufe == 0
+
+
+@pytest.mark.parametrize("url", [
+    "https://oparl.dresden.de/bodies/0001/person1",
+    "https://oparl.dresden.de/bodies/0001/persons2/1",
+    "https://oparl.dresden.de/bodies/0001/papers?type=person1",
+    "http://oparl.dresden.de:443/bodies/0001/papers",
+    None,
+    5,
+])
+def test_weitere_faelle_werden_abgelehnt(url):
+    from ratsradar.oparl import AdresseAbgelehnt, pruefe_url
+    with pytest.raises(AdresseAbgelehnt):
+        pruefe_url(url)
+
+
+def test_fragment_wird_entfernt_und_zeitzone_bleibt():
+    from ratsradar.oparl import pruefe_url
+    assert pruefe_url("https://oparl.dresden.de/bodies/0001/papers#people") == \
+        "https://oparl.dresden.de/bodies/0001/papers"
+    u = "https://oparl.dresden.de/bodies/0001/papers?modified_since=2024-01-01T00:00:00+01:00"
+    assert pruefe_url(u) == u
+
+
+@pytest.mark.parametrize("ziel", ["https://oparl.dresden.de/bodies/0001/people;x=1",
+                                  "https://oparl.dresden.de/bodies/0001%2Fpeople"])
+def test_umleitung_auf_umgehung_wird_abgelehnt(ziel):
+    with pytest.raises(ValueError, match="Umleitung"):
+        _umleitung(ziel)
 
 
 @pytest.mark.parametrize("url, erwartet", [

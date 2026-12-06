@@ -17,9 +17,16 @@ class OparlGesperrt(RuntimeError):
     """Dreimal in Folge 429 oder 5xx: Stopp-Regel 1."""
 
 
-GESPERRT = re.compile(r"(?<![a-z0-9])(persons?|memberships?|peoples?)(?![a-z0-9])")
+class AdresseAbgelehnt(ValueError):
+    """Die Sperre hat die Adresse abgelehnt; kein Netzfehler, ein neuer Versuch aendert nichts."""
+
+
+# Wortgrenze nur gegen Buchstaben: person1 und persons2 sind gesperrt, Personal und Personen nicht.
+GESPERRT = re.compile(r"(?<![a-z])(persons?|memberships?|peoples?)(?![a-z])")
 # Positivlisten nach dem vollstaendigen Dekodieren. Gegenprobe 06.12.2026: alle 18.132 gespeicherten
-# PDF-Adressen bestehen sie; jedes andere Zeichen (; \ % Leerraum Steuerzeichen Nicht-ASCII) ist Ablehnung.
+# PDF-Adressen und alle 8.475 next-Links (nur ?page=) bestehen sie. Jedes andere Zeichen ist Ablehnung,
+# bewusst auch / , und Leerzeichen in der Abfrage sowie Leerzeichen, Klammern und Umlaute im Pfad:
+# die Sperre schliesst lieber eine kuenftige Adresse aus, als eine Umgehung durchzulassen.
 PFAD_ZEICHEN = re.compile(r"[A-Za-z0-9/_.\-~]*")
 QUERY_ZEICHEN = re.compile(r"[A-Za-z0-9=&_.\-:+~]*")
 
@@ -33,8 +40,19 @@ def _voll_dekodiert(s: str) -> str:
     raise ValueError("Adresse mehrfach kodiert")
 
 
-def pruefe_url(url: str) -> str:
+def pruefe_url(url) -> str:
     """Einzige Sperre fuer jede Netzadresse: erste Adresse, jede Weiterleitung, jede PDF-Adresse."""
+    if not isinstance(url, str):
+        raise AdresseAbgelehnt(f"Adresse ist keine Zeichenkette: {type(url).__name__}")
+    try:
+        return _pruefe(url)
+    except AdresseAbgelehnt:
+        raise
+    except ValueError as e:  # auch ValueError aus urlsplit oder .port bei kaputtem Port
+        raise AdresseAbgelehnt(str(e)) from None
+
+
+def _pruefe(url: str) -> str:
     if any(ord(z) <= 0x20 or ord(z) == 0x7F for z in url):
         raise ValueError("Adresse mit Leerraum oder Steuerzeichen")
     teile = urllib.parse.urlsplit(url)
@@ -57,7 +75,8 @@ def pruefe_url(url: str) -> str:
         treffer = GESPERRT.search(teil.lower())
         if treffer:
             raise ValueError(f"Endpunkt {treffer.group(1)} wird nie abgerufen")
-    return urllib.parse.urlunsplit(teile._replace(netloc=config.OPARL_HOST))
+    # Fragment faellt weg: die zurueckgegebene Adresse ist genau die gesendete
+    return urllib.parse.urlunsplit(teile._replace(netloc=config.OPARL_HOST, fragment=""))
 
 
 class NurOparlUmleitung(urllib.request.HTTPRedirectHandler):

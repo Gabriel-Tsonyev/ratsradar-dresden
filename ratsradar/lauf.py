@@ -9,6 +9,7 @@ import time
 
 from . import config, db, pdftext
 from .klassifikation import PROMPT_FASSUNG, klassifiziere as _klassifiziere
+from .oparl import AdresseAbgelehnt
 from .stichprobe import grundgesamtheit, pdf_pfad
 
 
@@ -22,6 +23,8 @@ def _volltext(oparl_id: str, url: str | None) -> tuple[str | None, str | None]:
     pfad = pdf_pfad(oparl_id)
     try:
         pdftext.lade(url, pfad, pause_s=1.0)
+    except AdresseAbgelehnt:  # Sperre, kein Netzfehler: eigenes Kennzeichen, kein neuer Versuch
+        return None, "adresse_abgelehnt"
     except Exception as e:  # Abruf gescheitert: ohne Volltext, Grund als Kennzeichen
         return None, f"abruf_{type(e).__name__}"
     return pdftext.text(pfad)

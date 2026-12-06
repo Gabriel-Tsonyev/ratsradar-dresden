@@ -59,6 +59,16 @@ def test_pdf_abruffehler_wird_beim_naechsten_lauf_wiederholt(con, monkeypatch):
     assert {r[0] for r in con.execute("select kennzeichen from klasse")} == {"abruf_URLError"}
 
 
+def test_abgelehnte_adresse_hat_eigenes_kennzeichen_und_wird_nicht_wiederholt(con):
+    # echte Sperre, kein Netz: die Adresse scheitert schon an pruefe_url
+    con.execute("update vorlage set volltext_url = 'https://oparl.dresden.de/files/people;1'")
+    ok.n = 0
+    klassifiziere_vorlagen(con, ids(con), "F1", klassifiziere=ok)
+    klassifiziere_vorlagen(con, ids(con), "F1", klassifiziere=ok)
+    assert ok.n == 4
+    assert {r[0] for r in con.execute("select kennzeichen from klasse")} == {"adresse_abgelehnt"}
+
+
 def test_fehler_stoppt_den_lauf_und_wird_gespeichert(con):
     kaputt.n = 0
     with pytest.raises(ModellGestoppt):

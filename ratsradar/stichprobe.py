@@ -9,6 +9,7 @@ from pathlib import Path
 
 from . import config, db, pdftext
 from .muster import ist_kandidat
+from .oparl import AdresseAbgelehnt
 
 JE_SCHICHT = 50
 ENTWICKLUNG_JE_SCHICHT = 15
@@ -64,6 +65,8 @@ def main() -> None:
             try:
                 pdftext.lade(a["volltext_url"], pfad, pause_s=1.0)
                 _, kennzeichen = pdftext.text(pfad)
+            except AdresseAbgelehnt:  # Sperre, kein Netzfehler
+                kennzeichen = "adresse_abgelehnt"
             except Exception as e:  # Abruf gescheitert: Vorlage gilt als ohne Volltext, Grund im Protokoll
                 kennzeichen = f"abruf_{type(e).__name__}"
         a["pdf_pfad"] = str(pfad) if pfad.exists() else ""
