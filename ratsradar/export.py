@@ -4,6 +4,7 @@ Aufruf: python -m ratsradar.export <stand_datum JJJJ-MM-TT>  -> export/vorlagen.
 """
 import csv
 import json
+import random
 import statistics
 import sys
 from collections import Counter
@@ -11,6 +12,7 @@ from pathlib import Path
 
 from . import config, db
 from .kennzahlen import je_vorlage
+from .muster import ist_kandidat
 
 SPALTEN = ["oparl_id", "datum", "vorlagentyp", "mobilitaet", "unterthema", "ohne_volltext",
            "durchlaufzeit_tage", "anzahl_gremien", "vertagungen", "ergebnis"]
@@ -26,7 +28,7 @@ def _verteilung(werte: list[int]) -> dict:
 def zeilen(con) -> list[dict]:
     vorlagen = con.execute("""
         select v.oparl_id, v.datum, v.vorlagentyp, k.mobilitaet, k.unterthema, k.ohne_volltext, k.fehler,
-               k.sekunden, k.tokens_ein, k.tokens_aus, k.kosten_usd, k.vorlage_id is not null, k.kennzeichen
+               k.sekunden, k.tokens_ein, k.tokens_aus, k.kosten_usd, k.vorlage_id is not null, k.kennzeichen, v.titel
         from vorlage v left join klasse k on k.vorlage_id = v.oparl_id
         where v.im_umfang = 1 and v.datum between ? and ? order by v.datum, v.oparl_id""",
                            (config.ZEITRAUM_VON, config.ZEITRAUM_BIS)).fetchall()
@@ -36,14 +38,30 @@ def zeilen(con) -> list[dict]:
             left join top t on t.oparl_id = b.top_id left join sitzung s on s.oparl_id = b.sitzung_id"""):
         beratungen.setdefault(vid, []).append({"beginn": beginn, "gremium_id": gremium, "rolle": rolle, "ergebnis": ergebnis})
     aus = []
-    for (vid, datum, typ, mob, ut, ohne, fehler, sek, tin, tout, kosten, klassifiziert, kennzeichen) in vorlagen:
+    for (vid, datum, typ, mob, ut, ohne, fehler, sek, tin, tout, kosten, klassifiziert, kennzeichen, titel) in vorlagen:
         k = je_vorlage(datum, beratungen.get(vid, []))
         aus.append({"oparl_id": vid, "datum": datum, "vorlagentyp": typ,
                     "mobilitaet": "" if mob is None or fehler else mob, "unterthema": "" if fehler else (ut or ""),
                     "ohne_volltext": "" if ohne is None else ohne, **k,
                     "_fehler": bool(fehler), "_klassifiziert": bool(klassifiziert),
-                    "_sek": sek, "_tin": tin, "_tout": tout, "_kosten": kosten, "_kennzeichen": kennzeichen or "text"})
+                    "_sek": sek, "_tin": tin, "_tout": tout, "_kosten": kosten, "_kennzeichen": kennzeichen or "text",
+                    "_muster": ist_kandidat(titel)})  # nur die Klasse, der Titel bleibt in der SQLite
     return aus
+
+
+def bootstrap_median_abstand(mob: list, rest: list, *, ziehungen: int, startwert: int) -> dict:
+    """Abstand median(rest) - median(mob) mit 95-%-Perzentil-Intervall.
+
+    Je Ziehung erst die uebrigen, dann die Mobilitaetsvorlagen mit Zuruecklegen ziehen, jede Gruppe in ihrer Groesse.
+    Mit den Listen in der Reihenfolge von export/vorlagen.csv aus der Tabelle nachrechenbar.
+    """
+    r = random.Random(startwert)
+    abstaende = [statistics.median(r.choices(rest, k=len(rest))) - statistics.median(r.choices(mob, k=len(mob)))
+                 for _ in range(ziehungen)]
+    q = statistics.quantiles(abstaende, n=40, method="inclusive")
+    return {"abstand": statistics.median(rest) - statistics.median(mob), "ci95": [q[0], q[-1]],
+            "ziehungen": ziehungen, "startwert": startwert,
+            "methode": "Perzentil 2,5/97,5; je Ziehung erst uebrige, dann Mobilitaet, mit Zuruecklegen"}
 
 
 def gruppe(vorlagentyp: str) -> str:
@@ -52,13 +70,31 @@ def gruppe(vorlagentyp: str) -> str:
     return "Antrag" if vorlagentyp.startswith("Antrag") else "sonstige Vorlage"
 
 
-def _je_gruppe(klass: list[dict]) -> dict:
+def _je_gruppe(klass: list[dict], feld: str = "mobilitaet") -> dict:
     aus = {}
     for g in ("Vergabe (VOB/VOL)", "sonstige Vorlage", "Antrag"):
         teil = [x for x in klass if gruppe(x["vorlagentyp"]) == g and x["durchlaufzeit_tage"] is not None]
-        aus[g] = {"mobilitaet": _verteilung([x["durchlaufzeit_tage"] for x in teil if x["mobilitaet"] == 1]),
-                  "nicht_mobilitaet": _verteilung([x["durchlaufzeit_tage"] for x in teil if x["mobilitaet"] == 0])}
+        aus[g] = {"mobilitaet": _verteilung([x["durchlaufzeit_tage"] for x in teil if x[feld] == 1]),
+                  "nicht_mobilitaet": _verteilung([x["durchlaufzeit_tage"] for x in teil if x[feld] == 0])}
     return aus
+
+
+def _bootstrap(klass: list[dict]) -> dict | None:
+    mit = [x for x in klass if x["durchlaufzeit_tage"] is not None]
+    mob = [x["durchlaufzeit_tage"] for x in mit if x["mobilitaet"] == 1]
+    rest = [x["durchlaufzeit_tage"] for x in mit if x["mobilitaet"] == 0]
+    if not mob or not rest:
+        return None
+    return bootstrap_median_abstand(mob, rest, ziehungen=config.BOOTSTRAP_ZIEHUNGEN, startwert=config.STARTWERT)
+
+
+def _gegenrechnung_muster(z: list[dict]) -> dict:
+    mit = [x for x in z if x["durchlaufzeit_tage"] is not None]
+    return {"durchlaufzeit_tage": {
+                "mobilitaet": _verteilung([x["durchlaufzeit_tage"] for x in mit if x["_muster"]]),
+                "nicht_mobilitaet": _verteilung([x["durchlaufzeit_tage"] for x in mit if not x["_muster"]])},
+            "durchlaufzeit_je_gruppe": _je_gruppe(mit, "_muster"),
+            "hinweis": "Klasse aus dem Titel-Muster (ratsradar/muster.py), Titel nur in der lokalen SQLite"}
 
 
 def kennzahlen(z: list[dict], stand_datum: str) -> dict:
@@ -78,6 +114,8 @@ def kennzahlen(z: list[dict], stand_datum: str) -> dict:
         },
         "durchlaufzeit_je_gruppe": _je_gruppe(klass),
         "ausgeschlossen_datum_nach_sitzung": sum(x["datum_nach_sitzung"] for x in z),
+        "gegenrechnung_titel_muster": _gegenrechnung_muster(z),
+        "bootstrap_median_abstand": _bootstrap(klass),
         "anteil_mit_vertagung": round(sum(x["vertagungen"] > 0 for x in z) / n, 4) if n else None,
         "anteil_mit_vertagung_mobilitaet": round(sum(x["vertagungen"] > 0 for x in mob) / len(mob), 4) if mob else None,
         "ergebnisse": dict(Counter(x["ergebnis"] for x in z).most_common()),

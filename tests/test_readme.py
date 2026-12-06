@@ -54,6 +54,19 @@ def test_readme_nennt_ausschluss_unplausibler_daten():
     assert f"{k['ausgeschlossen_datum_nach_sitzung']} Vorlagen" in seite and "vor dem Vorlagendatum" in seite
 
 
+def test_readme_nennt_gegenrechnung_und_bootstrap_wie_im_export():
+    seite = README.read_text(encoding="utf-8")
+    k = json.loads(KENN.read_text(encoding="utf-8"))
+    g = k["gegenrechnung_titel_muster"]["durchlaufzeit_tage"]
+    b = k["bootstrap_median_abstand"]
+    erwartet = [f"{g['mobilitaet']['median']:g} Tage", f"{g['nicht_mobilitaet']['median']:g} Tage",
+                f"n = {g['mobilitaet']['n']}", f"n = {tausend(g['nicht_mobilitaet']['n'])}",
+                f"{b['abstand']:g} Tage", f"{b['ci95'][0]:g} bis {b['ci95'][1]:g} Tage",
+                f"{tausend(b['ziehungen'])} Ziehungen", str(b["startwert"]), "lokalen SQLite"]
+    fehlt = [e for e in erwartet if e not in seite]
+    assert not fehlt, fehlt
+
+
 def test_readme_ohne_agent_etikett_und_ohne_gedankenstriche():
     seite = README.read_text(encoding="utf-8")
     assert "Agent" not in seite and "–" not in seite and "—" not in seite

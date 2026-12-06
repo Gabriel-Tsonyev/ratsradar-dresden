@@ -99,6 +99,37 @@ def test_datum_nach_sitzung_wird_gezaehlt_und_nicht_gemessen(tmp_path, con_voll)
     assert zeilen["0"]["durchlaufzeit_tage"] == ""
 
 
+def test_bootstrap_fest_und_deterministisch():
+    from ratsradar.export import bootstrap_median_abstand
+    mob, rest = [1, 2, 3, 4, 5], [10, 11, 12, 13, 14]
+    a = bootstrap_median_abstand(mob, rest, ziehungen=500, startwert=20261204)
+    assert a == bootstrap_median_abstand(mob, rest, ziehungen=500, startwert=20261204)
+    assert a["abstand"] == 9 and a["ziehungen"] == 500 and a["startwert"] == 20261204
+    # Jede Ziehung liegt zwischen 10 - 5 und 14 - 1
+    assert 5 <= a["ci95"][0] <= 9 <= a["ci95"][1] <= 13
+
+
+def test_bootstrap_ohne_unterschied_schliesst_null_ein():
+    from ratsradar.export import bootstrap_median_abstand
+    werte = [3, 8, 1, 9, 4, 7, 2, 6]
+    a = bootstrap_median_abstand(werte, list(reversed(werte)), ziehungen=500, startwert=1)
+    assert a["abstand"] == 0 and a["ci95"][0] < 0 < a["ci95"][1]
+
+
+def test_gegenrechnung_mit_titel_muster_und_bootstrap(tmp_path, con_voll):
+    # Vorlage 2 (Modell: keine Mobilitaet, 12 Tage) bekommt einen Muster-Titel, Vorlage 0 (Modell: Mobilitaet) nicht
+    con_voll.execute("update vorlage set titel = 'Radweg an der Musterstrasse' where oparl_id like '%/2'")
+    schreibe(con_voll, tmp_path, "2026-12-13")
+    k = json.loads((tmp_path / "kennzahlen.json").read_text(encoding="utf-8"))
+    g = k["gegenrechnung_titel_muster"]["durchlaufzeit_tage"]
+    assert (g["mobilitaet"]["n"], g["mobilitaet"]["median"]) == (1, 12)
+    assert (g["nicht_mobilitaet"]["n"], g["nicht_mobilitaet"]["median"]) == (1, 10)
+    b = k["bootstrap_median_abstand"]
+    assert b["abstand"] == 2 and b["ziehungen"] > 0 and b["startwert"] == 20261204 and len(b["ci95"]) == 2
+    assert "Radweg" not in (tmp_path / "kennzahlen.json").read_text(encoding="utf-8")
+    assert "Radweg" not in (tmp_path / "vorlagen.csv").read_text(encoding="utf-8")
+
+
 def test_kennzahlen_werte(tmp_path, con_voll):
     schreibe(con_voll, tmp_path, "2026-12-13")
     k = json.loads((tmp_path / "kennzahlen.json").read_text(encoding="utf-8"))

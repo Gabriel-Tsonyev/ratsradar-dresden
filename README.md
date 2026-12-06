@@ -14,6 +14,8 @@ Der Abstand bleibt innerhalb der Vorlagentypen bestehen, außer bei Vergaben:
 | Antrag | 41 | 69 |
 | Vergabe (VOB/VOL) | 14 | 15 |
 
+**Gegenprobe.** Der Abstand der Mediane beträgt 10 Tage, das 95-%-Bootstrap-Intervall reicht von 6 bis 13 Tage (10.000 Ziehungen, Startwert 20261204, je Gruppe getrennt gezogen; nachrechenbar aus [export/vorlagen.csv](export/vorlagen.csv), Verfahren in [ratsradar/export.py](ratsradar/export.py)). Ohne Sprachmodell, nur mit dem Titel-Muster als Klasse, bleibt die Richtung, der Abstand schrumpft aber deutlich: 25 Tage (n = 236) gegen 29 Tage (n = 3.596). Diese Rechnung braucht die Titel und läuft deshalb nur auf der lokalen SQLite.
+
 Der Befund beschreibt, er erklärt nicht. Ob Mobilitätsvorlagen schlichter sind, anders eingebracht werden oder politisch weniger strittig sind, zeigen diese Daten nicht.
 
 Von 3.943 Vorlagen im Umfang betreffen 380 die Mobilität (9,6 %).

@@ -34,6 +34,9 @@ ZEITRAUM_BIS = "2026-12-31"
 # Zufallsstartwert der Stichprobe
 STARTWERT = 20261204
 
+# Ziehungen des Bootstrap-Intervalls fuer den Abstand der Mediane (Startwert STARTWERT)
+BOOTSTRAP_ZIEHUNGEN = 10000
+
 DATEN = WURZEL / "daten"
 ROH = WURZEL / "roh"
 PDF = WURZEL / "pdf"

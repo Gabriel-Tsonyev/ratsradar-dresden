@@ -70,6 +70,77 @@
   }
  },
  "ausgeschlossen_datum_nach_sitzung": 44,
+ "gegenrechnung_titel_muster": {
+  "durchlaufzeit_tage": {
+   "mobilitaet": {
+    "n": 236,
+    "median": 25.0,
+    "q1": 15.0,
+    "q3": 40.0
+   },
+   "nicht_mobilitaet": {
+    "n": 3596,
+    "median": 29.0,
+    "q1": 15.0,
+    "q3": 48.0
+   }
+  },
+  "durchlaufzeit_je_gruppe": {
+   "Vergabe (VOB/VOL)": {
+    "mobilitaet": {
+     "n": 50,
+     "median": 14.5,
+     "q1": 14.0,
+     "q3": 15.0
+    },
+    "nicht_mobilitaet": {
+     "n": 458,
+     "median": 15.0,
+     "q1": 14.0,
+     "q3": 17.0
+    }
+   },
+   "sonstige Vorlage": {
+    "mobilitaet": {
+     "n": 150,
+     "median": 29.0,
+     "q1": 17.25,
+     "q3": 41.75
+    },
+    "nicht_mobilitaet": {
+     "n": 2955,
+     "median": 33,
+     "q1": 19.0,
+     "q3": 49.0
+    }
+   },
+   "Antrag": {
+    "mobilitaet": {
+     "n": 36,
+     "median": 34.5,
+     "q1": 20.0,
+     "q3": 47.25
+    },
+    "nicht_mobilitaet": {
+     "n": 183,
+     "median": 71,
+     "q1": 34.0,
+     "q3": 146.0
+    }
+   }
+  },
+  "hinweis": "Klasse aus dem Titel-Muster (ratsradar/muster.py), Titel nur in der lokalen SQLite"
+ },
+ "bootstrap_median_abstand": {
+  "abstand": 10,
+  "ci95": [
+   6.0,
+   13.0
+  ],
+  "ziehungen": 10000,
+  "startwert": 20261204,
+  "methode": "Perzentil 2,5/97,5; je Ziehung erst uebrige, dann Mobilitaet, mit Zuruecklegen"
+ },
  "anteil_mit_vertagung": 0.0664,
  "anteil_mit_vertagung_mobilitaet": 0.0895,
  "ergebnisse": {
