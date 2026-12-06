@@ -130,7 +130,16 @@ def test_readme_sagt_eindeutig_was_null_fehler_heisst():
     k = json.loads(KENN.read_text(encoding="utf-8"))
     assert "Aufrufe, 0 Fehler" not in seite
     assert f"{tausend(k['modell']['aufrufe'])} klassifizierte Vorlagen" in seite
-    assert f"bei {k['klassifikation_fehler'] or 'keiner'} blieb nach zwei Versuchen ein Fehler" in seite
+    assert f"im Endstand bei {k['klassifikation_fehler'] or 'keiner'} ein Fehler" in seite
+    assert "Untergrenze" in seite and "`modell.aufrufe`" in seite
+
+
+def test_readme_nennt_den_zweiten_versuch():
+    from ratsradar.klassifikation import VERSUCHE
+    seite = README.read_text(encoding="utf-8")
+    assert VERSUCHE == 2
+    assert "ein Aufruf je Vorlage, bei Fehler ein zweiter" in seite and "one retry on error" in seite
+    assert "gezogenen PDF-Textes" in seite
 
 
 def test_readme_nennt_ausgeschlossene_typen_aus_dem_export():

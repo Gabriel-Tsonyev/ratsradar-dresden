@@ -1,6 +1,6 @@
 # Ratsradar Dresden
 
-**English summary.** Ratsradar analyses 3.943 council papers (Vorlagen and Anträge, 2024 to 2026) of the City of Dresden from the open OParl interface. Deliberation metrics come from structured fields without a language model; a topic label "mobility" comes from one structured `claude -p` call per paper, checked on a held-out test set of 70 papers against reference labels from a second model. Finding: mobility papers move faster through Dresden's council bodies, median 20 days from the paper date to the last deliberation with a result other than adjournment, versus 30 days for all other papers (data as of 2026-12-05).
+**English summary.** Ratsradar analyses 3.943 council papers (Vorlagen and Anträge, 2024 to 2026) of the City of Dresden from the open OParl interface. Deliberation metrics come from structured fields without a language model; a topic label "mobility" comes from one structured `claude -p` call per paper (one retry on error), checked on a held-out test set of 70 papers against reference labels from a second model. Finding: mobility papers move faster through Dresden's council bodies, median 20 days from the paper date to the last deliberation with a result other than adjournment, versus 30 days for all other papers (data as of 2026-12-05).
 
 ## Befund
 
@@ -26,7 +26,7 @@ Gemessen am zurückgehaltenen Test-Satz (n = 70, davon 30 Mobilität laut Refere
 
 | Verfahren | Precision (95 % Wilson) | Recall (95 % Wilson) |
 |---|---|---|
-| Sprachmodell (`claude-sonnet-5-5`, ein Aufruf je Vorlage) | 1,00 (0,88 bis 1,00) | 0,97 (0,83 bis 0,99) |
+| Sprachmodell (`claude-sonnet-5-5`, ein Aufruf je Vorlage, bei Fehler ein zweiter) | 1,00 (0,88 bis 1,00) | 0,97 (0,83 bis 0,99) |
 | Titel-Muster ohne Sprachmodell (zehn Wortstämme) | 0,80 (0,64 bis 0,90) | 0,93 (0,79 bis 0,98) |
 
 **Der Vergleich begünstigt das Titel-Muster.** Die Hälfte der Stichprobe wurde nach genau diesem Muster gezogen; in dieser Schicht trifft es seine Kandidaten per Konstruktion. Aussagekräftig ist die Zufallsschicht (n = 35, davon 2 Mobilität laut Referenz): Dort findet das Titel-Muster 0 von 2 Mobilitätsvorlagen, das Sprachmodell 2 von 2. Zwei Fälle reichen für keinen belastbaren Recall, zeigen aber, dass der Recall von 0,93 für das Muster nicht für Vorlagen ohne passenden Titel gilt.
@@ -54,7 +54,7 @@ Kennzahlen je Vorlage: Durchlaufzeit vom Vorlagendatum bis zur letzten Beratung 
 
 - **Referenz von einem Modell.** Siehe oben. Zwei Modelle einer Familie können dieselben Fehler teilen.
 - **Geschichtete Stichprobe.** 50 Vorlagen wurden nach Titel-Muster gezogen, 50 zufällig. Von den 30 Mobilitätsvorlagen im Test-Satz kommen nur 2 aus der Zufallsschicht. Der Recall bei Vorlagen ohne passenden Titel ruht damit auf sehr wenigen Fällen.
-- **Volltext.** Die meisten Vorlagen haben kein Hauptdokument; dann wird die erste PDF-Anlage gelesen, die nicht immer die Vorlage selbst ist. Ans Modell gehen höchstens die ersten 12.000 Zeichen des Textes. Ohne lesbaren Text entscheidet das Modell aus Titel und Vorlagentyp (5,6 % der Vorlagen).
+- **Volltext.** Die meisten Vorlagen haben kein Hauptdokument; dann wird die erste PDF-Anlage gelesen, die nicht immer die Vorlage selbst ist. Ans Modell gehen höchstens die ersten 12.000 Zeichen des gezogenen PDF-Textes (Leerraum zusammengefasst), dazu Titel und Vorlagentyp; wie viele Texte dabei gekürzt wurden, ist nicht gezählt. Ohne lesbaren Text entscheidet das Modell aus Titel und Vorlagentyp (5,6 % der Vorlagen).
 - **Ende der Durchlaufzeit.** Als Ende zählt die letzte Beratung mit einem Ergebnis außer Vertagung, also auch eine Verweisung oder eine Zustimmung im vorberatenden Ausschuss. Vorlagen, die zum Datenstand noch laufen, enden damit vorläufig an ihrer bisher letzten Beratung; ihre Durchlaufzeit fällt eher zu kurz aus.
 - **Unplausible Vorlagendaten.** Bei 44 Vorlagen liegt mindestens eine Sitzung vor dem Vorlagendatum, fast alle sind Vorlagen von Ortschaftsräten. Für die 40 davon mit Ergebnis wird keine Durchlaufzeit gerechnet, die übrigen sind ohnehin offen. Ergebnis und Gremien zählen weiter. Wie oft das Datum zu spät liegt, ohne dass eine Sitzung davor liegt, lässt sich aus den Daten nicht erkennen.
 - **Schnelligkeit ist nicht Qualität.** Die Durchlaufzeit misst den Weg durch die Gremien, nicht die Umsetzung.
@@ -62,7 +62,7 @@ Kennzahlen je Vorlage: Durchlaufzeit vom Vorlagendatum bis zur letzten Beratung 
 
 ## Laufzeit, Token, Kosten
 
-3.943 klassifizierte Vorlagen, bei keiner blieb nach zwei Versuchen ein Fehler; ein zweiter Versuch selbst wird nicht gezählt. Je Vorlage im Mittel 2,33 Sekunden Modellzeit, 4.372 Eingabe-Token und rechnerisch 0,0103 USD, zusammen 40,72 USD. Der Kostenwert ist der rechnerische Wert `total_cost_usd`, den Claude Code je Aufruf ausgibt; die Läufe liefen über ein Team-Abo, nicht über Abrechnung je Token.
+3.943 klassifizierte Vorlagen (Exportschlüssel `modell.aufrufe` zählt Vorlagen, nicht Aufrufe), im Endstand bei keiner ein Fehler. Je Lauf gibt es höchstens zwei Versuche; ein angehaltener Lauf wiederholt beim Neustart die gescheiterten Vorlagen und überschreibt deren Zeile, Wiederholungen werden nicht gezählt. Zeit, Token und Kosten stammen aus der zuletzt gespeicherten Zeile je Vorlage, ohne überschriebene Wiederholungen, ohne die Läufe mit Systemtext Fassung 1 und ohne Referenz-Labels; die Summen sind deshalb eine Untergrenze. Je Vorlage im Mittel 2,33 Sekunden Modellzeit, 4.372 Eingabe-Token und rechnerisch 0,0103 USD, zusammen 40,72 USD. Der Kostenwert ist der rechnerische Wert `total_cost_usd`, den Claude Code je Aufruf ausgibt; die Läufe liefen über ein Team-Abo, nicht über Abrechnung je Token.
 
 ## Nachstellen
 
