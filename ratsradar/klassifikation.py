@@ -109,10 +109,12 @@ def _beende_baum(pid: int) -> None:
 
 def _abbrechen(p, beende_baum) -> None:
     """Baum beenden; scheitert das, wenigstens den direkten Prozess. Nie die Ursache ueberdecken."""
+    if p.returncode is not None:  # schon beendet: keine pid treffen, die inzwischen ein anderer Prozess hat
+        return
     try:
         beende_baum(p.pid)
-    except (OSError, subprocess.SubprocessError):
-        pass
+    except (OSError, subprocess.SubprocessError) as e:
+        print(f"Baumabbruch gescheitert, pid {p.pid}: {e}", file=sys.stderr, flush=True)
     try:
         p.kill()
     except OSError:
@@ -120,7 +122,7 @@ def _abbrechen(p, beende_baum) -> None:
     try:
         p.communicate(timeout=10)
     except (subprocess.TimeoutExpired, OSError, ValueError):
-        pass
+        print(f"Prozess {p.pid} nach Abbruch nicht beendet, Ausgabe verworfen", file=sys.stderr, flush=True)
 
 
 def starte(cmd, *, input: str, cwd: str, timeout: float, popen=subprocess.Popen,

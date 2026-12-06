@@ -174,6 +174,58 @@ def test_starte_ruft_popen_mit_pipes_utf8_und_cwd():
     assert gesehen["stdin"] == gesehen["stdout"] == gesehen["stderr"] == subprocess.PIPE
     assert gesehen["encoding"] == "utf-8" and gesehen["cwd"] == "ordner" and gesehen["input"] == "äß€"
     assert gesehen["shell"] is (sys.platform == "win32")
+    assert gesehen["start_new_session"] is (sys.platform != "win32")
+
+
+def test_strg_c_beendet_baum_und_fliegt_weiter():
+    from ratsradar.klassifikation import starte
+    beendet = []
+
+    class Prozess:
+        pid = 7
+        returncode = None
+
+        def communicate(self, input=None, timeout=None):
+            if not beendet:
+                raise KeyboardInterrupt
+            return ("", "")
+
+        def kill(self):
+            pass
+
+    with pytest.raises(KeyboardInterrupt):
+        starte(["claude"], input="x", cwd=".", timeout=5, popen=lambda *a, **kw: Prozess(),
+               beende_baum=beendet.append)
+    assert beendet == [7]
+
+
+def test_beendeter_prozess_wird_nicht_nochmals_abgebrochen():
+    from ratsradar.klassifikation import starte
+    beendet = []
+
+    class Prozess:
+        pid = 8
+        returncode = 0
+
+        def communicate(self, input=None, timeout=None):
+            raise UnicodeDecodeError("utf-8", b"\xff", 0, 1, "x")
+
+    with pytest.raises(UnicodeDecodeError):
+        starte(["claude"], input="x", cwd=".", timeout=5, popen=lambda *a, **kw: Prozess(),
+               beende_baum=beendet.append)
+    assert beendet == []
+
+
+def test_gescheiterter_baumabbruch_wird_gemeldet(capsys):
+    from ratsradar.klassifikation import starte
+
+    def kaputt(pid):
+        raise OSError("verweigert")
+
+    with pytest.raises(subprocess.TimeoutExpired):
+        starte(["claude"], input="x", cwd=".", timeout=1, popen=lambda *a, **kw: HaengenderProzess(),
+               beende_baum=kaputt)
+    assert "4242" in capsys.readouterr().err
 
 
 def test_klassifiziere_nutzt_ohne_lauf_den_baumabbruch(monkeypatch):
@@ -197,7 +249,8 @@ def test_echter_enkelprozess_wird_beendet():
     t0 = time.time()
     with pytest.raises(subprocess.TimeoutExpired):
         starte([sys.executable, "-c", kind], input="", cwd=".", timeout=2, beende_baum=_beende_baum)
-    assert time.time() - t0 < 15
+    # Ohne Baumabbruch griffe der Rueckfall (kill + communicate mit 10 s) erst nach rund 12 s.
+    assert time.time() - t0 < 8
 
 
 def test_aufruf_ohne_bare_mit_schema():
