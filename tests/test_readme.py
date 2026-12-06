@@ -65,13 +65,13 @@ def test_readme_beschreibt_ende_der_durchlaufzeit_wie_der_code():
 def test_readme_verspricht_keine_volle_nachrechnung_aus_der_tabelle():
     seite = README.read_text(encoding="utf-8")
     assert "alle Zahlen dieser Seite" not in seite
-    assert "daraus lassen sich die Mediane der Durchlaufzeit und das Bootstrap-Intervall nachrechnen" in seite
+    absatz = next(a for a in seite.split("\n\n") if "export/vorlagen.csv](export/vorlagen.csv) enthält" in a)
+    assert "Mediane der Durchlaufzeit" in absatz and "Bootstrap-Intervall" in absatz
 
 
 def test_readme_nennt_ende_ausser_vertagung_im_befund():
-    seite = README.read_text(encoding="utf-8")
-    befund = seite.split("\n\n")[1] if seite.startswith("#") else seite.split("\n\n")[0]
-    assert "außer Vertagung" in seite[: seite.index("**Gegenprobe.**")], befund[:80]
+    befund = README.read_text(encoding="utf-8").split("## Befund", 1)[1].split("\n\n")[1]
+    assert "außer Vertagung" in befund
 
 
 def test_readme_nennt_muster_in_der_zufallsschicht():

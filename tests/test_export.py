@@ -149,6 +149,14 @@ def test_ausgeschlossene_typen_ohne_fraktions_und_bezirksnamen():
                                           "Anfrage/-n des Stadtbezirksbeirates": 1, "Infovorlage": 1}
 
 
+def test_unbekannter_ausgeschlossener_typ_geht_ohne_namen_in_den_export():
+    from ratsradar.export import ausgeschlossene_typen
+    con = verbinde(":memory:")
+    schreibe_vorlagen(con, {"data": [vorlage(1, typ="Stellungnahme Max Mustermann"), vorlage(2, typ=""),
+                                     vorlage(3, typ="Petition")]})
+    assert ausgeschlossene_typen(con) == {"Petition": 1, "ohne Typ": 1, "sonstiger Typ": 1}
+
+
 def test_kennzahlen_werte(tmp_path, con_voll):
     schreibe(con_voll, tmp_path, "2026-12-13")
     k = json.loads((tmp_path / "kennzahlen.json").read_text(encoding="utf-8"))

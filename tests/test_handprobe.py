@@ -75,6 +75,17 @@ def test_auswertung_prueft_anzahl_und_kennungen():
         pruefe_handprobe(hand, gezogen, {f"v{i}": True for i in range(19)})
 
 
+def test_main_auswerten_prueft_die_handprobe(monkeypatch):
+    from ratsradar import handprobe, labeln, messung
+    hand = [{"oparl_id": f"v{i}", "label": True} for i in range(19)]
+    monkeypatch.setattr(handprobe, "lies_labels", lambda pfad, satz: hand)
+    monkeypatch.setattr(labeln, "lies", lambda pfad: [])
+    monkeypatch.setattr(handprobe, "waehle", lambda zeilen: [{"oparl_id": f"v{i}"} for i in range(20)])
+    monkeypatch.setattr(handprobe.sys, "argv", ["handprobe", "auswerten"])
+    with pytest.raises(ValueError, match="19 Zeilen"):
+        handprobe.main()
+
+
 def test_schreibt_eigenes_feld_und_laesst_rest_unberuehrt(tmp_path):
     pfad = tmp_path / "messung.json"
     pfad.write_text(json.dumps({"fallzahl_test": 70, "modell": {"gesamt": {"tp": 29}}}), encoding="utf-8")

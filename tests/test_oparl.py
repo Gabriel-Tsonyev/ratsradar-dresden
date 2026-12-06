@@ -157,8 +157,11 @@ def test_fragment_wird_entfernt_und_zeitzone_bleibt():
 @pytest.mark.parametrize("ziel", ["https://oparl.dresden.de/bodies/0001/people;x=1",
                                   "https://oparl.dresden.de/bodies/0001%2Fpeople"])
 def test_umleitung_auf_umgehung_wird_abgelehnt(ziel):
-    with pytest.raises(ValueError, match="Umleitung"):
+    from ratsradar.oparl import AdresseAbgelehnt
+    with pytest.raises(ValueError, match="Umleitung") as e:
         _umleitung(ziel)
+    # bewusst kein AdresseAbgelehnt: das Umleitungsziel bestimmt der Server, ein spaeterer Lauf darf neu versuchen
+    assert not isinstance(e.value, AdresseAbgelehnt)
 
 
 @pytest.mark.parametrize("url, erwartet", [

@@ -86,6 +86,8 @@ class NurOparlUmleitung(urllib.request.HTTPRedirectHandler):
         try:
             newurl = pruefe_url(newurl)
         except ValueError as e:
+            # bewusst einfaches ValueError (Kennzeichen abruf_ValueError, neuer Versuch im naechsten Lauf):
+            # das Umleitungsziel bestimmt der Server und kann sich aendern, die erste Adresse war zulaessig
             raise ValueError(f"Umleitung abgelehnt: {e}") from None
         return super().redirect_request(req, fp, code, msg, headers, newurl)
 

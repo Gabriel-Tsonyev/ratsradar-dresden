@@ -142,8 +142,10 @@ def kennzahlen(z: list[dict], stand_datum: str) -> dict:
     }
 
 
-# Typen mit Fraktions- oder Bezirksnamen im Zusatz werden zusammengefasst: der Export traegt keine Namen.
+# Typen mit Fraktions- oder Bezirksnamen im Zusatz werden zusammengefasst; jeder andere, nicht bekannte Typ
+# zaehlt als "sonstiger Typ" (Positivliste, damit kein kuenftiger Typname mit Namenszusatz in den Export geht).
 OBERBEGRIFFE = ("mündliche Anfrage", "Anfrage/-n des Stadtbezirksbeirates", "Vorschlagsrecht SBR")
+BEKANNTE_TYPEN = ("Petition", "Einwohneranfrage", "Infovorlage")
 
 
 def ausgeschlossene_typen(con) -> dict:
@@ -151,9 +153,13 @@ def ausgeschlossene_typen(con) -> dict:
     zaehler = Counter()
     for t, n in con.execute("select vorlagentyp, count(*) from vorlage where im_umfang = 0 and datum between ? and ? "
                             "group by vorlagentyp", (config.ZEITRAUM_VON, config.ZEITRAUM_BIS)):
-        if t is None:
-            t = "ohne Typ"
-        zaehler[next((o for o in OBERBEGRIFFE if t.startswith(o)), t)] += n
+        if not t:
+            name = "ohne Typ"
+        elif t in BEKANNTE_TYPEN:
+            name = t
+        else:
+            name = next((o for o in OBERBEGRIFFE if t.startswith(o)), "sonstiger Typ")
+        zaehler[name] += n
     return dict(sorted(zaehler.items(), key=lambda kv: (-kv[1], kv[0])))
 
 

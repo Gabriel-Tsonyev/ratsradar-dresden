@@ -32,6 +32,7 @@ def _volltext(oparl_id: str, url: str | None) -> tuple[str | None, str | None]:
 
 def klassifiziere_vorlagen(con, ids: list[str], prompt_fassung: str = PROMPT_FASSUNG, *,
                            klassifiziere=_klassifiziere) -> dict:
+    # adresse_abgelehnt gilt als fertig; wird die Sperre in oparl.py gelockert, diese Zeilen aus klasse loeschen
     fertig = {r[0] for r in con.execute(
         "select vorlage_id from klasse where prompt_fassung = ? and fehler is null "
         "and coalesce(kennzeichen, '') not like 'abruf_%'", (prompt_fassung,))}
