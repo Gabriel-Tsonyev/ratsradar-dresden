@@ -115,6 +115,35 @@ def test_readme_ohne_agent_etikett_und_ohne_gedankenstriche():
     assert "Agent" not in seite and "–" not in seite and "—" not in seite
 
 
+def test_readme_nennt_schwelle_vor_der_messung():
+    seite = README.read_text(encoding="utf-8")
+    m = json.loads(MESS.read_text(encoding="utf-8"))
+    assert "seit dem ersten Commit (2026-12-04)" in seite and f"Test-Satz ({m['stand']})" in seite
+
+
+def test_readme_nennt_zeichengrenze_wie_config():
+    assert f"{tausend(config.MAX_ZEICHEN)} Zeichen" in README.read_text(encoding="utf-8")
+
+
+def test_readme_sagt_eindeutig_was_null_fehler_heisst():
+    seite = README.read_text(encoding="utf-8")
+    k = json.loads(KENN.read_text(encoding="utf-8"))
+    assert "Aufrufe, 0 Fehler" not in seite
+    assert f"{tausend(k['modell']['aufrufe'])} klassifizierte Vorlagen" in seite
+    assert f"bei {k['klassifikation_fehler'] or 'keiner'} blieb nach zwei Versuchen ein Fehler" in seite
+
+
+def test_readme_nennt_ausgeschlossene_typen_aus_dem_export():
+    seite = README.read_text(encoding="utf-8")
+    a = json.loads(KENN.read_text(encoding="utf-8"))["ausgeschlossene_vorlagentypen"]
+    assert f"{sum(a.values())} Vorlagen anderer Typen" in seite and "ausgeschlossene_vorlagentypen" in seite
+
+
+def test_readme_nennt_plattform_und_python_fuers_nachstellen():
+    seite = README.read_text(encoding="utf-8")
+    assert "nur unter Windows" in seite and "Python 3.14" in seite and ".venv/bin/pip" in seite
+
+
 def test_readme_nennt_referenz_offen():
     seite = README.read_text(encoding="utf-8")
     assert "Opus 5.5" in seite and "keine menschlichen Labels" in seite
