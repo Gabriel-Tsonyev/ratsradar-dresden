@@ -183,5 +183,13 @@
   "mittel_tokens_ein": 4372,
   "summe_kosten_usd": 40.7191,
   "mittel_kosten_usd": 0.01033
+ },
+ "ausgeschlossene_vorlagentypen": {
+  "Petition": 178,
+  "Vorschlagsrecht SBR": 159,
+  "mündliche Anfrage": 159,
+  "Anfrage/-n des Stadtbezirksbeirates": 123,
+  "Einwohneranfrage": 34,
+  "Infovorlage": 33
  }
 }

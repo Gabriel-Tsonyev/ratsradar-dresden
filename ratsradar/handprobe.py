@@ -31,6 +31,22 @@ def waehle(zeilen: list[dict], *, startwert: int = config.STARTWERT) -> list[dic
     return auswahl
 
 
+def pruefe_handprobe(hand: list[dict], gezogen: list[dict], referenz: dict[str, bool]) -> None:
+    """Gelabelte Datei muss genau die gezogenen 20 Vorlagen tragen, jede einmal, jede mit Referenz."""
+    ids = [z["oparl_id"] for z in hand]
+    soll = 2 * JE_SCHICHT
+    if len(ids) != soll:
+        raise ValueError(f"Handprobe hat {len(ids)} Zeilen, erwartet {soll}")
+    if len(set(ids)) != len(ids):
+        raise ValueError("Handprobe enthaelt eine Vorlage doppelt")
+    fremd = set(ids) - {z["oparl_id"] for z in gezogen}
+    if fremd:
+        raise ValueError(f"Handprobe enthaelt {len(fremd)} nicht gezogene Vorlagen")
+    ohne = set(ids) - set(referenz)
+    if ohne:
+        raise ValueError(f"{len(ohne)} Vorlagen der Handprobe ohne Referenz-Label")
+
+
 def vergleiche(con, hand: list[dict], referenz: dict[str, bool], prompt_fassung: str) -> dict:
     """Zaehlwerte Hand gegen Referenz und Hand gegen Modell. Modellfehler zaehlen als Abweichung."""
     ab_ref, ab_mod = [], []
@@ -62,8 +78,10 @@ def main() -> None:
     elif sys.argv[1:] == ["auswerten"]:
         from . import db
         from .klassifikation import PROMPT_FASSUNG
+        from .labeln import lies
         hand = lies_labels(PFAD, "test")
         referenz = {z["oparl_id"]: z["label"] for z in lies_labels(config.LABEL_DATEI, "test")}
+        pruefe_handprobe(hand, waehle(lies(QUELLE)), referenz)
         v = vergleiche(db.verbinde(config.DB_PFAD), hand, referenz, PROMPT_FASSUNG)
         v["label_quelle"] = "Mensch (Projektautor), blind, nach codebuch.md"
         schreibe_in_messung(config.EXPORT / "messung.json", v)

@@ -63,7 +63,15 @@ def test_readme_beschreibt_ende_der_durchlaufzeit_wie_der_code():
 
 
 def test_readme_verspricht_keine_volle_nachrechnung_aus_der_tabelle():
-    assert "alle Zahlen dieser Seite" not in README.read_text(encoding="utf-8")
+    seite = README.read_text(encoding="utf-8")
+    assert "alle Zahlen dieser Seite" not in seite
+    assert "daraus lassen sich die Mediane der Durchlaufzeit und das Bootstrap-Intervall nachrechnen" in seite
+
+
+def test_readme_nennt_ende_ausser_vertagung_im_befund():
+    seite = README.read_text(encoding="utf-8")
+    befund = seite.split("\n\n")[1] if seite.startswith("#") else seite.split("\n\n")[0]
+    assert "außer Vertagung" in seite[: seite.index("**Gegenprobe.**")], befund[:80]
 
 
 def test_readme_nennt_muster_in_der_zufallsschicht():
@@ -85,7 +93,8 @@ def test_readme_behauptet_keinen_plenarbeschluss():
 
 
 def test_pyproject_behauptet_keine_handlabels():
-    assert "handgelabelt" not in (config.WURZEL / "pyproject.toml").read_text(encoding="utf-8")
+    text = (config.WURZEL / "pyproject.toml").read_text(encoding="utf-8")
+    assert "handgelabelt" not in text and "gegen Referenz-Labels eines zweiten Modells" in text
 
 
 def test_readme_nennt_gegenrechnung_und_bootstrap_wie_im_export():

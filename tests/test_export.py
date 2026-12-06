@@ -131,6 +131,24 @@ def test_gegenrechnung_mit_titel_muster_und_bootstrap(tmp_path, con_voll):
     assert "Radweg" not in (tmp_path / "vorlagen.csv").read_text(encoding="utf-8")
 
 
+def test_ausgeschlossene_vorlagentypen_werden_gezaehlt(tmp_path, con_voll):
+    schreibe_vorlagen(con_voll, {"data": [vorlage(97, typ=None), vorlage(96, "2019-05-05", typ="Anfrage")]})
+    schreibe(con_voll, tmp_path, "2026-12-05")
+    k = json.loads((tmp_path / "kennzahlen.json").read_text(encoding="utf-8"))
+    # nur im Zeitraum: Petition (98) und Vorlage ohne Typ (97); 96 liegt vor dem Zeitraum
+    assert k["ausgeschlossene_vorlagentypen"] == {"Petition": 1, "ohne Typ": 1}
+
+
+def test_ausgeschlossene_typen_ohne_fraktions_und_bezirksnamen():
+    from ratsradar.export import ausgeschlossene_typen
+    con = verbinde(":memory:")
+    typen = ["mündliche Anfrage Team X", "mündliche Anfrage SPD", "Anfrage/-n des Stadtbezirksbeirates Cotta",
+             "Vorschlagsrecht SBR Neustadt", "Vorschlagsrecht SBR Pieschen", "Infovorlage"]
+    schreibe_vorlagen(con, {"data": [vorlage(i, typ=t) for i, t in enumerate(typen)]})
+    assert ausgeschlossene_typen(con) == {"Vorschlagsrecht SBR": 2, "mündliche Anfrage": 2,
+                                          "Anfrage/-n des Stadtbezirksbeirates": 1, "Infovorlage": 1}
+
+
 def test_kennzahlen_werte(tmp_path, con_voll):
     schreibe(con_voll, tmp_path, "2026-12-13")
     k = json.loads((tmp_path / "kennzahlen.json").read_text(encoding="utf-8"))

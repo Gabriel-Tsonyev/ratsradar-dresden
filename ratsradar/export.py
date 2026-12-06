@@ -142,6 +142,21 @@ def kennzahlen(z: list[dict], stand_datum: str) -> dict:
     }
 
 
+# Typen mit Fraktions- oder Bezirksnamen im Zusatz werden zusammengefasst: der Export traegt keine Namen.
+OBERBEGRIFFE = ("mündliche Anfrage", "Anfrage/-n des Stadtbezirksbeirates", "Vorschlagsrecht SBR")
+
+
+def ausgeschlossene_typen(con) -> dict:
+    """Vorlagentypen im Zeitraum, die nicht zum Umfang gehoeren (db.im_umfang), mit Anzahl."""
+    zaehler = Counter()
+    for t, n in con.execute("select vorlagentyp, count(*) from vorlage where im_umfang = 0 and datum between ? and ? "
+                            "group by vorlagentyp", (config.ZEITRAUM_VON, config.ZEITRAUM_BIS)):
+        if t is None:
+            t = "ohne Typ"
+        zaehler[next((o for o in OBERBEGRIFFE if t.startswith(o)), t)] += n
+    return dict(sorted(zaehler.items(), key=lambda kv: (-kv[1], kv[0])))
+
+
 def schreibe(con, ordner: Path, stand_datum: str) -> None:
     ordner.mkdir(parents=True, exist_ok=True)
     z = zeilen(con)
@@ -149,8 +164,9 @@ def schreibe(con, ordner: Path, stand_datum: str) -> None:
         w = csv.DictWriter(f, fieldnames=SPALTEN, extrasaction="ignore", lineterminator="\n")
         w.writeheader()
         w.writerows(z)
-    (ordner / "kennzahlen.json").write_text(json.dumps(kennzahlen(z, stand_datum), ensure_ascii=False, indent=1),
-                                           encoding="utf-8")
+    k = kennzahlen(z, stand_datum)
+    k["ausgeschlossene_vorlagentypen"] = ausgeschlossene_typen(con)
+    (ordner / "kennzahlen.json").write_text(json.dumps(k, ensure_ascii=False, indent=1), encoding="utf-8")
 
 
 if __name__ == "__main__":

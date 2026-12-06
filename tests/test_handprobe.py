@@ -59,6 +59,22 @@ def test_vergleich_ohne_vorhersage_bricht_ab():
         vergleiche(con, [{"oparl_id": "x", "label": True}], {"x": True}, "F")
 
 
+def test_auswertung_prueft_anzahl_und_kennungen():
+    from ratsradar.handprobe import pruefe_handprobe
+    gezogen = [{"oparl_id": f"v{i}"} for i in range(20)]
+    hand = [{"oparl_id": f"v{i}", "label": True} for i in range(20)]
+    pruefe_handprobe(hand, gezogen, {f"v{i}": True for i in range(20)})
+    with pytest.raises(ValueError, match="20"):
+        pruefe_handprobe(hand[:19], gezogen, {f"v{i}": True for i in range(20)})
+    with pytest.raises(ValueError, match="gezogen"):
+        pruefe_handprobe(hand[:19] + [{"oparl_id": "fremd", "label": True}], gezogen,
+                         {**{f"v{i}": True for i in range(20)}, "fremd": True})
+    with pytest.raises(ValueError, match="doppelt"):
+        pruefe_handprobe(hand[:19] + [hand[0]], gezogen, {f"v{i}": True for i in range(20)})
+    with pytest.raises(ValueError, match="Referenz"):
+        pruefe_handprobe(hand, gezogen, {f"v{i}": True for i in range(19)})
+
+
 def test_schreibt_eigenes_feld_und_laesst_rest_unberuehrt(tmp_path):
     pfad = tmp_path / "messung.json"
     pfad.write_text(json.dumps({"fallzahl_test": 70, "modell": {"gesamt": {"tp": 29}}}), encoding="utf-8")
