@@ -185,6 +185,10 @@ def ausgeschlossene_typen(con) -> dict:
 
 
 def schreibe(con, ordner: Path, stand_datum: str) -> None:
+    # Gabriel, 07.12.2026: Der Zeitraumfilter in zeilen() wuerde Vorlagen ohne Datum still verlieren.
+    ohne_datum = con.execute("select count(*) from vorlage where im_umfang = 1 and trim(coalesce(datum, '')) = ''").fetchone()[0]
+    if ohne_datum:
+        raise ValueError(f"{ohne_datum} Vorlage(n) im Umfang ohne Datum, Export abgebrochen")
     ordner.mkdir(parents=True, exist_ok=True)
     z = zeilen(con)
     with open(ordner / "vorlagen.csv", "w", encoding="utf-8", newline="") as f:

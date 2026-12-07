@@ -47,7 +47,8 @@ def klasse(ergebnis: str | None) -> str | None:
     return ERGEBNIS_KLASSE.get(ergebnis.strip(), "unbekannt")
 
 
-def je_vorlage(datum: str, beratungen: list[dict]) -> dict:
+def je_vorlage(datum: str | None, beratungen: list[dict]) -> dict:
+    datum = (datum or "").strip()
     gremien = {b.get("gremium_id") for b in beratungen if b.get("gremium_id")}
     klassen = [(b.get("beginn") or "", klasse(b.get("ergebnis"))) for b in beratungen]
     vertagungen = sum(1 for _, k in klassen if k == "vertagt")
@@ -55,8 +56,9 @@ def je_vorlage(datum: str, beratungen: list[dict]) -> dict:
     # Gabriel, 06.12.2026: Sitzung vor dem Vorlagendatum = Datum unplausibel, keine Durchlaufzeit.
     nach_sitzung = bool(datum) and any(beginn and beginn[:10] < datum[:10] for beginn, _ in klassen)
     basis = {"anzahl_gremien": len(gremien), "vertagungen": vertagungen, "datum_nach_sitzung": nach_sitzung}
-    if not final or not datum:
+    if not final:
         return {"durchlaufzeit_tage": None, **basis, "ergebnis": "offen"}
     beginn, k = final[-1]
-    tage = None if nach_sitzung else (date.fromisoformat(beginn[:10]) - date.fromisoformat(datum[:10])).days
+    # Gabriel, 07.12.2026: ohne Vorlagendatum keine Durchlaufzeit, die Entscheidung zaehlt trotzdem.
+    tage = None if nach_sitzung or not datum else (date.fromisoformat(beginn[:10]) - date.fromisoformat(datum[:10])).days
     return {"durchlaufzeit_tage": tage, **basis, "ergebnis": k}

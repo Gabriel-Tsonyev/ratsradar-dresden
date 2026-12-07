@@ -1,3 +1,5 @@
+import pytest
+
 from ratsradar.kennzahlen import ERGEBNIS_KLASSE, je_vorlage
 
 B1 = {"beginn": "2026-10-20T16:00:00+02:00", "gremium_id": "g1", "rolle": "beschließend", "ergebnis": "Vertagung"}
@@ -24,6 +26,14 @@ def test_sitzung_am_vorlagentag_ist_plausibel():
 def test_nur_vertagt_ist_offen():
     k = je_vorlage("2026-10-01", [B1])
     assert (k["durchlaufzeit_tage"], k["ergebnis"], k["vertagungen"]) == (None, "offen", 1)
+
+
+@pytest.mark.parametrize("datum", [None, "", "  "])
+def test_fehlendes_datum_macht_entscheidung_nicht_offen(datum):
+    # Gabriel, 07.12.2026 (Schutztest): ohne Vorlagendatum keine Durchlaufzeit, das Ergebnis bleibt sichtbar.
+    k = je_vorlage(datum, [B1, B2])
+    assert (k["durchlaufzeit_tage"], k["ergebnis"], k["vertagungen"]) == (None, "beschlossen", 1)
+    assert k["datum_nach_sitzung"] is False
 
 
 def test_ohne_beratung_ist_offen():

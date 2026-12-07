@@ -72,6 +72,24 @@ def test_nur_umfang_und_zeitraum(tmp_path, con_voll):
     assert len((tmp_path / "vorlagen.csv").read_text(encoding="utf-8").splitlines()) == 5
 
 
+@pytest.mark.parametrize("datum", [None, ""])
+def test_vorlage_im_umfang_ohne_datum_stoppt_den_export(tmp_path, datum):
+    # Gabriel, 07.12.2026 (Schutztest): Der Zeitraumfilter wuerde sie still verlieren, also lieber abbrechen.
+    con = basis()
+    schreibe_vorlagen(con, {"data": [vorlage(50, datum)]})
+    with pytest.raises(ValueError, match="1 Vorlage") as fehler:
+        schreibe(con, tmp_path, "2026-12-13")
+    assert "GEHEIMER_TITEL_MARKER" not in str(fehler.value)
+    assert not (tmp_path / "vorlagen.csv").exists() and not (tmp_path / "kennzahlen.json").exists()
+
+
+def test_ausserhalb_des_umfangs_ohne_datum_stoert_nicht(tmp_path):
+    con = basis()
+    schreibe_vorlagen(con, {"data": [vorlage(51, None, typ="Petition")]})
+    schreibe(con, tmp_path, "2026-12-13")
+    assert (tmp_path / "kennzahlen.json").exists()
+
+
 def test_durchlaufzeit_je_gruppe(tmp_path, con_voll):
     schreibe(con_voll, tmp_path, "2026-12-13")
     g = json.loads((tmp_path / "kennzahlen.json").read_text(encoding="utf-8"))["durchlaufzeit_je_gruppe"]
