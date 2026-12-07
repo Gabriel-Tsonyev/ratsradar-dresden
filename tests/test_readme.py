@@ -116,6 +116,38 @@ def test_readme_nennt_gegenrechnung_und_bootstrap_wie_im_export():
     assert not fehlt, fehlt
 
 
+def test_readme_nennt_bootstrap_je_gruppe_und_typmix_wie_im_export():
+    # Gabriel, 07.12.2026: Typmix zusaetzlich ausweisen, Hauptzahl bleibt
+    seite = README.read_text(encoding="utf-8")
+    k = json.loads(KENN.read_text(encoding="utf-8"))
+    g = lambda x: f"{x:g}".replace(".", ",")
+    erwartet = []
+    je = k["durchlaufzeit_je_gruppe"]
+    for name, b in k["bootstrap_je_gruppe"].items():
+        if b:
+            n = f"{tausend(je[name]['mobilitaet']['n'])} / {tausend(je[name]['nicht_mobilitaet']['n'])}"
+            erwartet += [f"| {name} | {n} | {g(b['abstand'])} | {g(b['ci95'][0])} bis {g(b['ci95'][1])} |"]
+    t = k["bootstrap_typmix_bereinigt"]
+    erwartet += [f"{g(t['abstand'])} Tage", f"{g(t['ci95'][0])} bis {g(t['ci95'][1])} Tage", "Typmix"]
+    for a in k["bootstrap_typmix_andere_gewichte"].values():
+        erwartet += [f"{g(a['abstand'])} Tage ({g(a['ci95'][0])} bis {g(a['ci95'][1])})"]
+    # Zaehlwerte des Typmix-Satzes (Pruefer K3)
+    v, d = je["Vergabe (VOB/VOL)"], k["durchlaufzeit_tage"]
+    erwartet += [f"{v['mobilitaet']['n']} von {d['mobilitaet']['n']}",
+                 f"{v['nicht_mobilitaet']['n']} von {tausend(d['nicht_mobilitaet']['n'])}"]
+    fehlt = [e for e in erwartet if e not in seite]
+    assert not fehlt, fehlt
+    # Aussagen des Absatzes muessen zu den Werten passen
+    alle = [t, *k["bootstrap_typmix_andere_gewichte"].values()]
+    assert "schließt 0 in allen drei Gewichtungen aus" in seite and all(x["ci95"][0] > 0 for x in alle)
+    assert "etwas kleiner" in seite and all(x["abstand"] < k["bootstrap_median_abstand"]["abstand"] for x in alle)
+    assert "günstigste" in seite and t["abstand"] == max(x["abstand"] for x in alle)
+    quote = (v["mobilitaet"]["n"] / d["mobilitaet"]["n"]) / (v["nicht_mobilitaet"]["n"] / d["nicht_mobilitaet"]["n"])
+    assert "fast doppelt so häufig" in seite and 1.8 <= quote < 2.0
+    # Die Hauptzahl zieht Mobilitaet und uebrige getrennt, nicht je Vorlagengruppe
+    assert "je Gruppe getrennt gezogen" not in seite and "Mobilität und übrige getrennt gezogen" in seite
+
+
 def test_readme_ohne_agent_etikett_und_ohne_gedankenstriche():
     seite = README.read_text(encoding="utf-8")
     assert "Agent" not in seite and "–" not in seite and "—" not in seite

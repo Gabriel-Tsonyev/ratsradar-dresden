@@ -135,6 +135,76 @@ def test_bootstrap_ohne_unterschied_schliesst_null_ein():
     assert a["abstand"] == 0 and a["ci95"][0] < 0 < a["ci95"][1]
 
 
+def test_bootstrap_typmix_gewichtet_mit_mobilitaetsvorlagen():
+    # Gabriel, 07.12.2026: typmix-bereinigter Abstand zusaetzlich zum gepoolten
+    from ratsradar.export import bootstrap_typmix
+    # ungleiche Zellgroessen, damit die Gewichtsart den Wert aendert (Pruefer M1)
+    zellen = {"a": ([10, 10, 10], [20]), "b": ([5], [5, 5, 5]), "c": ([], [1])}
+    t = bootstrap_typmix(zellen, ziehungen=200, startwert=1)
+    # (3 * 10 + 1 * 0) / 4; Gruppe c ohne Mobilitaetsvorlage faellt weg
+    assert t["abstand"] == 7.5 and t["ci95"] == [7.5, 7.5] and t["gewichte"] == {"a": 3, "b": 1}
+    assert t["ziehungen"] == 200 and t["startwert"] == 1
+    # Gewicht uebrige: (1 * 10 + 3 * 0) / 4; Gewicht alle: (4 * 10 + 4 * 0) / 8
+    assert bootstrap_typmix(zellen, ziehungen=200, startwert=1, gewicht="uebrige")["abstand"] == 2.5
+    assert bootstrap_typmix(zellen, ziehungen=200, startwert=1, gewicht="alle")["abstand"] == 5.0
+    with pytest.raises(ValueError):
+        bootstrap_typmix(zellen, ziehungen=200, startwert=1, gewicht="mittel")
+
+
+def test_bootstrap_typmix_mit_einer_gruppe_gleich_dem_einfachen_bootstrap():
+    # Pruefer M2: pinnt die Ziehungsreihenfolge (erst uebrige, dann Mobilitaet)
+    from ratsradar.export import bootstrap_median_abstand, bootstrap_typmix
+    mob, rest = [3, 9, 14, 2, 30, 7, 7], [12, 40, 5, 33, 21, 18, 9, 60]
+    t = bootstrap_typmix({"a": (mob, rest)}, ziehungen=1000, startwert=7)
+    e = bootstrap_median_abstand(mob, rest, ziehungen=1000, startwert=7)
+    assert t["ci95"] == [round(e["ci95"][0], 1), round(e["ci95"][1], 1)] and t["abstand"] == round(e["abstand"], 1)
+
+
+SOLL_TYPMIX = (5.0, [1.0, 18.2])  # festgehalten 07.12.2026 mit Python 3.14, random.Random(5)
+
+
+def test_bootstrap_typmix_gruppenreihenfolge_festgenagelt():
+    # Pruefer M2: fester Sollwert fuer zwei Gruppen; aendert sich die Gruppenreihenfolge, faellt der Test
+    from ratsradar.export import bootstrap_typmix
+    zellen = {"a": ([1, 5, 9, 2], [10, 30, 12, 7]), "b": ([4, 8], [6, 20, 3])}
+    t = bootstrap_typmix(zellen, ziehungen=300, startwert=5)
+    assert (t["abstand"], t["ci95"]) == SOLL_TYPMIX
+    assert bootstrap_typmix(dict(reversed(zellen.items())), ziehungen=300, startwert=5)["ci95"] != t["ci95"]
+
+
+def test_zellen_trennen_gruppe_und_klasse():
+    # Pruefer K4: mehrere Gruppen, Zeile ohne Durchlaufzeit faellt weg
+    from ratsradar.export import _zellen
+    z = lambda typ, mob, tage: {"vorlagentyp": typ, "mobilitaet": mob, "durchlaufzeit_tage": tage}
+    klass = [z("Vorlage VOB", 1, 3), z("Vorlage VOL", 0, 4), z("Antrag CDU", 1, 50), z("Antrag", 0, 70),
+             z("Vorlage", 1, 20), z("Vorlage OB", 0, 30), z("Vorlage", 0, None), z("EILT-Vorlage", 0, 9)]
+    assert _zellen(klass) == {"Vergabe (VOB/VOL)": ([3], [4]), "sonstige Vorlage": ([20], [30, 9]),
+                              "Antrag": ([50], [70])}
+
+
+def test_bootstrap_typmix_deterministisch_und_leer():
+    from ratsradar.export import bootstrap_typmix
+    zellen = {"a": ([1, 5, 9, 2], [10, 30, 12, 7]), "b": ([4, 8], [6, 20, 3])}
+    assert bootstrap_typmix(zellen, ziehungen=300, startwert=5) == bootstrap_typmix(zellen, ziehungen=300, startwert=5)
+    assert bootstrap_typmix({"a": ([], [1]), "b": ([2], [])}, ziehungen=10, startwert=1) is None
+
+
+def test_bootstrap_je_gruppe_und_typmix_im_export(tmp_path, con_voll):
+    schreibe(con_voll, tmp_path, "2026-12-13")
+    k = json.loads((tmp_path / "kennzahlen.json").read_text(encoding="utf-8"))
+    j = k["bootstrap_je_gruppe"]
+    assert list(j) == ["Vergabe (VOB/VOL)", "sonstige Vorlage", "Antrag"]
+    assert j["Vergabe (VOB/VOL)"] is None and j["Antrag"] is None
+    assert j["sonstige Vorlage"]["abstand"] == 2 and j["sonstige Vorlage"]["startwert"] == 20261204
+    t = k["bootstrap_typmix_bereinigt"]
+    assert t["abstand"] == 2 and t["gewichte"] == {"sonstige Vorlage": 1}
+    a = k["bootstrap_typmix_andere_gewichte"]
+    assert list(a) == ["uebrige", "alle"] and a["uebrige"]["gewichte"] == {"sonstige Vorlage": 1}
+    assert a["alle"]["gewichte"] == {"sonstige Vorlage": 2}
+    # die bisherige Hauptzahl bleibt
+    assert k["bootstrap_median_abstand"]["abstand"] == 2
+
+
 def test_gegenrechnung_mit_titel_muster_und_bootstrap(tmp_path, con_voll):
     # Vorlage 2 (Modell: keine Mobilitaet, 12 Tage) bekommt einen Muster-Titel, Vorlage 0 (Modell: Mobilitaet) nicht
     con_voll.execute("update vorlage set titel = 'Radweg an der Musterstrasse' where oparl_id like '%/2'")

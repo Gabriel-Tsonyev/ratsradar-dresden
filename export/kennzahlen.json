@@ -142,6 +142,85 @@
   "startwert": 20261204,
   "methode": "Perzentil 2,5/97,5; je Ziehung erst uebrige, dann Mobilitaet, mit Zuruecklegen"
  },
+ "bootstrap_je_gruppe": {
+  "Vergabe (VOB/VOL)": {
+   "abstand": 1,
+   "ci95": [
+    0.0,
+    1.0
+   ],
+   "ziehungen": 10000,
+   "startwert": 20261204,
+   "methode": "Perzentil 2,5/97,5; je Ziehung erst uebrige, dann Mobilitaet, mit Zuruecklegen"
+  },
+  "sonstige Vorlage": {
+   "abstand": 7.0,
+   "ci95": [
+    5.0,
+    12.0
+   ],
+   "ziehungen": 10000,
+   "startwert": 20261204,
+   "methode": "Perzentil 2,5/97,5; je Ziehung erst uebrige, dann Mobilitaet, mit Zuruecklegen"
+  },
+  "Antrag": {
+   "abstand": 28.0,
+   "ci95": [
+    4.0,
+    52.0
+   ],
+   "ziehungen": 10000,
+   "startwert": 20261204,
+   "methode": "Perzentil 2,5/97,5; je Ziehung erst uebrige, dann Mobilitaet, mit Zuruecklegen"
+  }
+ },
+ "bootstrap_typmix_bereinigt": {
+  "abstand": 8.6,
+  "ci95": [
+   5.1,
+   12.7
+  ],
+  "gewichte": {
+   "Vergabe (VOB/VOL)": 87,
+   "sonstige Vorlage": 229,
+   "Antrag": 53
+  },
+  "ziehungen": 10000,
+  "startwert": 20261204,
+  "methode": "Abstand je Vorlagengruppe, Gewicht mobilitaet (Zahl der Vorlagen je Gruppe); Perzentil 2,5/97,5; je Ziehung Gruppen in fester Reihenfolge, je Gruppe erst uebrige, dann Mobilitaet, mit Zuruecklegen"
+ },
+ "bootstrap_typmix_andere_gewichte": {
+  "uebrige": {
+   "abstand": 7.3,
+   "ci95": [
+    5.4,
+    11.3
+   ],
+   "gewichte": {
+    "Vergabe (VOB/VOL)": 421,
+    "sonstige Vorlage": 2876,
+    "Antrag": 166
+   },
+   "ziehungen": 10000,
+   "startwert": 20261204,
+   "methode": "Abstand je Vorlagengruppe, Gewicht uebrige (Zahl der Vorlagen je Gruppe); Perzentil 2,5/97,5; je Ziehung Gruppen in fester Reihenfolge, je Gruppe erst uebrige, dann Mobilitaet, mit Zuruecklegen"
+  },
+  "alle": {
+   "abstand": 7.4,
+   "ci95": [
+    5.5,
+    11.3
+   ],
+   "gewichte": {
+    "Vergabe (VOB/VOL)": 508,
+    "sonstige Vorlage": 3105,
+    "Antrag": 219
+   },
+   "ziehungen": 10000,
+   "startwert": 20261204,
+   "methode": "Abstand je Vorlagengruppe, Gewicht alle (Zahl der Vorlagen je Gruppe); Perzentil 2,5/97,5; je Ziehung Gruppen in fester Reihenfolge, je Gruppe erst uebrige, dann Mobilitaet, mit Zuruecklegen"
+  }
+ },
  "anteil_mit_vertagung": 0.0664,
  "anteil_mit_vertagung_mobilitaet": 0.0895,
  "ergebnisse": {

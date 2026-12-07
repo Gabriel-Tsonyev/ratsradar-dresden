@@ -91,9 +91,57 @@ def gruppe(vorlagentyp: str) -> str:
     return "Antrag" if vorlagentyp.startswith("Antrag") else "sonstige Vorlage"
 
 
+GRUPPEN = ("Vergabe (VOB/VOL)", "sonstige Vorlage", "Antrag")
+
+
+GEWICHTE = {"mobilitaet": lambda mob, rest: len(mob), "uebrige": lambda mob, rest: len(rest),
+            "alle": lambda mob, rest: len(mob) + len(rest)}
+
+
+def bootstrap_typmix(zellen: dict[str, tuple[list, list]], *, ziehungen: int, startwert: int,
+                     gewicht: str = "mobilitaet") -> dict | None:
+    """Typmix-bereinigter Abstand: je Gruppe median(rest) - median(mob), gewichtet mit der Zahl der
+    Mobilitaetsvorlagen der Gruppe (gewicht="mobilitaet"), der uebrigen oder aller.
+    zellen: Gruppe -> (mob, rest). Gruppen ohne mob oder ohne rest fallen weg, die Gewichte zeigen, welche blieben.
+
+    Je Ziehung die Gruppen in der Reihenfolge von zellen, je Gruppe erst uebrige, dann Mobilitaet, mit Zuruecklegen.
+    """
+    if gewicht not in GEWICHTE:
+        raise ValueError(f"unbekanntes Gewicht: {gewicht!r}")
+    gew = {g: GEWICHTE[gewicht](mob, rest) for g, (mob, rest) in zellen.items() if mob and rest}
+    if not gew:
+        return None
+    summe = sum(gew.values())
+
+    def abstand(zieh) -> float:
+        return sum(w * (statistics.median(zieh(zellen[g][1])) - statistics.median(zieh(zellen[g][0])))
+                   for g, w in gew.items()) / summe
+
+    r = random.Random(startwert)
+    abstaende = [abstand(lambda xs: r.choices(xs, k=len(xs))) for _ in range(ziehungen)]
+    q = statistics.quantiles(abstaende, n=40, method="inclusive")
+    return {"abstand": round(abstand(lambda xs: xs), 1), "ci95": [round(q[0], 1), round(q[-1], 1)],
+            "gewichte": gew, "ziehungen": ziehungen, "startwert": startwert,
+            "methode": f"Abstand je Vorlagengruppe, Gewicht {gewicht} (Zahl der Vorlagen je Gruppe); "
+                       "Perzentil 2,5/97,5; je Ziehung Gruppen in fester Reihenfolge, je Gruppe erst uebrige, "
+                       "dann Mobilitaet, mit Zuruecklegen"}
+
+
+def _zellen(klass: list[dict]) -> dict[str, tuple[list, list]]:
+    mit = [x for x in klass if x["durchlaufzeit_tage"] is not None]
+    return {g: ([x["durchlaufzeit_tage"] for x in mit if gruppe(x["vorlagentyp"]) == g and x["mobilitaet"] == 1],
+                [x["durchlaufzeit_tage"] for x in mit if gruppe(x["vorlagentyp"]) == g and x["mobilitaet"] == 0])
+            for g in GRUPPEN}
+
+
+def _bootstrap_je_gruppe(klass: list[dict]) -> dict:
+    return {g: bootstrap_median_abstand(mob, rest, ziehungen=config.BOOTSTRAP_ZIEHUNGEN, startwert=config.STARTWERT)
+            if mob and rest else None for g, (mob, rest) in _zellen(klass).items()}
+
+
 def _je_gruppe(klass: list[dict], feld: str = "mobilitaet") -> dict:
     aus = {}
-    for g in ("Vergabe (VOB/VOL)", "sonstige Vorlage", "Antrag"):
+    for g in GRUPPEN:
         teil = [x for x in klass if gruppe(x["vorlagentyp"]) == g and x["durchlaufzeit_tage"] is not None]
         aus[g] = {"mobilitaet": _verteilung([x["durchlaufzeit_tage"] for x in teil if x[feld] == 1]),
                   "nicht_mobilitaet": _verteilung([x["durchlaufzeit_tage"] for x in teil if x[feld] == 0])}
@@ -139,6 +187,14 @@ def kennzahlen(z: list[dict], stand_datum: str) -> dict:
         "ausgeschlossen_datum_nach_sitzung": sum(x["datum_nach_sitzung"] and x["ergebnis"] != "offen" for x in z),
         "gegenrechnung_titel_muster": _gegenrechnung_muster(z),
         "bootstrap_median_abstand": _bootstrap(klass),
+        # Gabriel, 07.12.2026: Typmix zusaetzlich ausweisen, die Hauptzahl bleibt der gepoolte Abstand
+        "bootstrap_je_gruppe": _bootstrap_je_gruppe(klass),
+        "bootstrap_typmix_bereinigt": bootstrap_typmix(_zellen(klass), ziehungen=config.BOOTSTRAP_ZIEHUNGEN,
+                                                       startwert=config.STARTWERT),
+        # Pruefer 07.12.2026: die gewaehlte Gewichtung ist die fuer den Abstand guenstigste, die anderen daneben
+        "bootstrap_typmix_andere_gewichte": {
+            g: bootstrap_typmix(_zellen(klass), ziehungen=config.BOOTSTRAP_ZIEHUNGEN, startwert=config.STARTWERT, gewicht=g)
+            for g in ("uebrige", "alle")},
         "anteil_mit_vertagung": round(sum(x["vertagungen"] > 0 for x in z) / n, 4) if n else None,
         "anteil_mit_vertagung_mobilitaet": round(sum(x["vertagungen"] > 0 for x in mob) / len(mob), 4) if mob else None,
         "ergebnisse": dict(Counter(x["ergebnis"] for x in z).most_common()),

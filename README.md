@@ -14,7 +14,17 @@ Der Abstand bleibt innerhalb der Vorlagentypen bestehen, außer bei Vergaben:
 | Antrag | 41 | 69 |
 | Vergabe (VOB/VOL) | 14 | 15 |
 
-**Gegenprobe.** Der Abstand der Mediane beträgt 10 Tage, das 95-%-Bootstrap-Intervall reicht von 6 bis 13 Tage (10.000 Ziehungen, Startwert 20261204, je Gruppe getrennt gezogen; nachrechenbar aus [export/vorlagen.csv](export/vorlagen.csv), Verfahren in [ratsradar/export.py](ratsradar/export.py)). Ohne Sprachmodell, nur mit dem Titel-Muster als Klasse, bleibt die Richtung, der Abstand schrumpft aber deutlich: 25 Tage (n = 236) gegen 29 Tage (n = 3.596). Diese Rechnung braucht die Titel und läuft deshalb nur auf der lokalen SQLite.
+**Gegenprobe.** Der Abstand der Mediane beträgt 10 Tage, das 95-%-Bootstrap-Intervall reicht von 6 bis 13 Tage (10.000 Ziehungen, Startwert 20261204, Mobilität und übrige getrennt gezogen; nachrechenbar aus [export/vorlagen.csv](export/vorlagen.csv), Verfahren in [ratsradar/export.py](ratsradar/export.py)). Ohne Sprachmodell, nur mit dem Titel-Muster als Klasse, bleibt die Richtung, der Abstand schrumpft aber deutlich: 25 Tage (n = 236) gegen 29 Tage (n = 3.596). Diese Rechnung braucht die Titel und läuft deshalb nur auf der lokalen SQLite.
+
+**Typmix.** Unter den Mobilitätsvorlagen mit Durchlaufzeit sind Vergaben fast doppelt so häufig wie unter den übrigen (87 von 369 gegen 421 von 3.463), und Vergaben laufen schnell. Ein Teil der 10 Tage kann deshalb auf die Zusammensetzung zurückgehen. Je Vorlagengruppe getrennt gerechnet, mit gleichem Verfahren und Startwert:
+
+| Gruppe | n Mobilität / übrige | Abstand der Mediane, Tage | 95-%-Intervall, Tage |
+|---|---|---|---|
+| sonstige Vorlage | 229 / 2.876 | 7 | 5 bis 12 |
+| Antrag | 53 / 166 | 28 | 4 bis 52 |
+| Vergabe (VOB/VOL) | 87 / 421 | 1 | 0 bis 1 |
+
+Bei Vergaben nimmt der Abstand in den Ziehungen nur die Werte 0 und 1 an (ganze Tage, viele gleiche Werte); dort gibt es keinen nennenswerten Unterschied. Gewichtet mit der Zahl der Mobilitätsvorlagen je Gruppe bleibt ein Abstand von 8,6 Tagen, Intervall 5,1 bis 12,7 Tage. Diese Gewichtung ist die für den Abstand günstigste: Gewichtet mit der Zahl der übrigen Vorlagen sind es 7,3 Tage (5,4 bis 11,3), mit allen Vorlagen 7,4 Tage (5,5 bis 11,3). Im Punktwert ist der Abstand bereinigt um den Typmix also etwas kleiner, das Intervall schließt 0 in allen drei Gewichtungen aus. Die Werte stehen in [export/kennzahlen.json](export/kennzahlen.json) unter `bootstrap_je_gruppe`, `bootstrap_typmix_bereinigt` und `bootstrap_typmix_andere_gewichte`.
 
 Der Befund beschreibt, er erklärt nicht. Ob Mobilitätsvorlagen schlichter sind, anders eingebracht werden oder politisch weniger strittig sind, zeigen diese Daten nicht.
 
