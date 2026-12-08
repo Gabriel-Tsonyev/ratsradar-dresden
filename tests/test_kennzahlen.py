@@ -36,6 +36,30 @@ def test_fehlendes_datum_macht_entscheidung_nicht_offen(datum):
     assert k["datum_nach_sitzung"] is False
 
 
+def _b(beginn, ergebnis, gremium="g1"):
+    return {"beginn": beginn, "gremium_id": gremium, "rolle": "beschließend", "ergebnis": ergebnis}
+
+
+@pytest.mark.parametrize("ergebnisse", [("Zustimmung", "Ablehnung"), ("Ablehnung", "Zustimmung"),
+                                        ("Zustimmung", "zur Kenntnis genommen"), ("Ablehnung", "Verweisung")])
+def test_gleichstand_verschiedener_klassen_ist_sonstig(ergebnisse):
+    # Gabriel, 08.12.2026 (Schutztest): gleicher Beginn, verschiedene Klassen = Richtung unklar, nicht Klassenname
+    t = "2026-11-12T16:00:00+01:00"
+    k = je_vorlage("2026-10-01", [B1] + [_b(t, e, f"g{i}") for i, e in enumerate(ergebnisse)])
+    assert (k["ergebnis"], k["durchlaufzeit_tage"]) == ("sonstig", 42)
+
+
+def test_gleichstand_gleicher_klasse_bleibt_die_klasse():
+    t = "2026-11-12T16:00:00+01:00"
+    k = je_vorlage("2026-10-01", [_b(t, "Zustimmung"), _b(t, "Zustimmung mit Änderung", "g2")])
+    assert k["ergebnis"] == "beschlossen"
+
+
+def test_frueherer_anderer_ausgang_ist_kein_gleichstand():
+    k = je_vorlage("2026-10-01", [_b("2026-11-01T16:00:00+01:00", "Ablehnung"), B2])
+    assert k["ergebnis"] == "beschlossen"
+
+
 def test_ohne_beratung_ist_offen():
     assert je_vorlage("2026-10-01", []) == {"durchlaufzeit_tage": None, "anzahl_gremien": 0, "vertagungen": 0,
                                             "ergebnis": "offen", "datum_nach_sitzung": False}

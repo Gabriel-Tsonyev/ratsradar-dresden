@@ -58,7 +58,10 @@ def je_vorlage(datum: str | None, beratungen: list[dict]) -> dict:
     basis = {"anzahl_gremien": len(gremien), "vertagungen": vertagungen, "datum_nach_sitzung": nach_sitzung}
     if not final:
         return {"durchlaufzeit_tage": None, **basis, "ergebnis": "offen"}
-    beginn, k = final[-1]
+    beginn = final[-1][0]
+    # Gabriel, 08.12.2026: gleicher Beginn mit verschiedenen Klassen = Richtung unklar, nicht der Klassenname
+    am_ende = {kl for b, kl in final if b == beginn}
+    k = am_ende.pop() if len(am_ende) == 1 else "sonstig"
     # Gabriel, 07.12.2026: ohne Vorlagendatum keine Durchlaufzeit, die Entscheidung zaehlt trotzdem.
     tage = None if nach_sitzung or not datum else (date.fromisoformat(beginn[:10]) - date.fromisoformat(datum[:10])).days
     return {"durchlaufzeit_tage": tage, **basis, "ergebnis": k}
