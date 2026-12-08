@@ -148,6 +148,34 @@ def test_readme_nennt_bootstrap_je_gruppe_und_typmix_wie_im_export():
     assert "je Gruppe getrennt gezogen" not in seite and "Mobilität und übrige getrennt gezogen" in seite
 
 
+def test_readme_nennt_intervall_mit_klassifikationsfehler_wie_im_export():
+    # Gabriel, 08.12.2026: Klassifikationsfehler zusaetzlich ausweisen, Hauptzahl bleibt
+    seite = README.read_text(encoding="utf-8")
+    k = json.loads(KENN.read_text(encoding="utf-8"))
+    m = json.loads(MESS.read_text(encoding="utf-8"))
+    f = k["bootstrap_mit_fehlklassifikation"]
+    g = lambda x: f"{x:g}".replace(".", ",")
+    j, u = f["jeffreys"], f["gleichverteilt"]
+    erwartet = [f"Mitte bei {g(j['mitte'])} Tagen", f"{g(j['ci95'][0])} bis {g(j['ci95'][1])} Tagen",
+                f"bei {g(u['mitte'])} Tagen, {g(u['ci95'][0])} bis {g(u['ci95'][1])} Tage", "Jeffreys-Prior",
+                "kein Mensch", "Opus 5.5", "Simulationsintervall", "nicht von der Durchlaufzeit abhängen",
+                "stammt aus dem Prior"]
+    z, n = m["je_schicht"]["zufall"]["modell"], f["fallzahlen"]["zufall"]
+    erwartet += [f"nur {z['tp'] + z['fn']} Testfälle mit Label Mobilität",
+                 f"{n['label_1']} Mobilitätslabels mit Durchlaufzeit",
+                 f"{z['tn'] + z['fp']} Testfälle ohne Mobilität die {tausend(n['label_0'])} übrigen Labels",
+                 f"im Test nur {m['modell']['ohne_volltext']['n']} solche Vorlage"]
+    # "keinen Fehler" in der Schicht ohne Muster muss stimmen
+    assert z["fp"] == 0 and z["fn"] == 0
+    fehlt = [e for e in erwartet if e not in seite]
+    assert not fehlt, fehlt
+    assert "opus-5-5" in j["referenz"] and "kein Mensch" in j["referenz"]
+    assert "schließt 0 in beiden Fällen aus" in seite and j["ci95"][0] > 0 and u["ci95"][0] > 0
+    assert "verkleinert Fehlklassifikation den Abstand" in seite
+    assert j["mitte"] < k["bootstrap_median_abstand"]["abstand"] and u["mitte"] < k["bootstrap_median_abstand"]["abstand"]
+    assert j["ziehungen_ohne_gruppe"] == 0 and u["ziehungen_ohne_gruppe"] == 0
+
+
 def test_readme_ohne_agent_etikett_und_ohne_gedankenstriche():
     seite = README.read_text(encoding="utf-8")
     assert "Agent" not in seite and "–" not in seite and "—" not in seite

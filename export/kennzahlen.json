@@ -270,5 +270,45 @@
   "Anfrage/-n des Stadtbezirksbeirates": 123,
   "Einwohneranfrage": 34,
   "Infovorlage": 33
+ },
+ "bootstrap_mit_fehlklassifikation": {
+  "jeffreys": {
+   "mitte": 9.0,
+   "ci95": [
+    3.0,
+    12.0
+   ],
+   "anteil_abstand_hoechstens_0": 0.0003,
+   "prior": 0.5,
+   "ziehungen": 10000,
+   "ziehungen_ohne_gruppe": 0,
+   "startwert": 20261204,
+   "methode": "Simulationsintervall (Perzentil 2,5/97,5) und Median der Ziehungen; je Ziehung PPV und NPV je Schicht aus Beta-Posterior der Testmessung, Labels unabhaengig von der Durchlaufzeit neu gewuerfelt, dann erst uebrige, dann Mobilitaet, mit Zuruecklegen; nicht aus vorlagen.csv nachrechenbar, die Schicht haengt am Titel (nur lokale SQLite)",
+   "referenz": "claude-opus-5-5, Effort high, nach codebuch.md (kein Mensch)"
+  },
+  "gleichverteilt": {
+   "mitte": 8.0,
+   "ci95": [
+    2.0,
+    11.0
+   ],
+   "anteil_abstand_hoechstens_0": 0.0027,
+   "prior": 1.0,
+   "ziehungen": 10000,
+   "ziehungen_ohne_gruppe": 0,
+   "startwert": 20261204,
+   "methode": "Simulationsintervall (Perzentil 2,5/97,5) und Median der Ziehungen; je Ziehung PPV und NPV je Schicht aus Beta-Posterior der Testmessung, Labels unabhaengig von der Durchlaufzeit neu gewuerfelt, dann erst uebrige, dann Mobilitaet, mit Zuruecklegen; nicht aus vorlagen.csv nachrechenbar, die Schicht haengt am Titel (nur lokale SQLite)",
+   "referenz": "claude-opus-5-5, Effort high, nach codebuch.md (kein Mensch)"
+  },
+  "fallzahlen": {
+   "kandidat": {
+    "label_1": 189,
+    "label_0": 47
+   },
+   "zufall": {
+    "label_1": 180,
+    "label_0": 3416
+   }
+  }
  }
 }

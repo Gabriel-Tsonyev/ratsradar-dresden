@@ -205,6 +205,112 @@ def test_bootstrap_je_gruppe_und_typmix_im_export(tmp_path, con_voll):
     assert k["bootstrap_median_abstand"]["abstand"] == 2
 
 
+FAST_PERFEKT = {"tp": 10**6, "fp": 0, "fn": 0, "tn": 10**6}
+def messung(kandidat=None, zufall=None, fassung="F", staemme=None):
+    from ratsradar.muster import TITEL_MUSTER
+    return {"label_quelle": "Referenzmodell X", "prompt_fassung": fassung,
+            "titel_muster_staemme": list(TITEL_MUSTER) if staemme is None else staemme,
+            "je_schicht": {"kandidat": {"modell": kandidat or {"tp": 27, "fp": 0, "fn": 1, "tn": 7}},
+                           "zufall": {"modell": zufall or {"tp": 2, "fp": 0, "fn": 0, "tn": 33}}}}
+
+
+MESSUNG = messung()
+NIE_RICHTIG_NEGATIV = {"tp": 10**6, "fp": 0, "fn": 10**6, "tn": 0}  # PPV ~ 1, NPV ~ 0
+NIE_RICHTIG_POSITIV = {"tp": 0, "fp": 10**6, "fn": 0, "tn": 10**6}  # PPV ~ 0, NPV ~ 1
+
+
+def test_fehlklassifikation_nimmt_die_schicht_des_falls():
+    # Pruefer M3: Schicht a wirft ihre Label-1-Faelle zu den uebrigen, Schicht b ist perfekt.
+    # Vertauschte Schichten wuerden b-Faelle (1 bis 3 Tage) zu den uebrigen werfen: Abstand negativ.
+    from ratsradar.export import bootstrap_fehlklassifikation
+    faelle = [("a", 1, 100)] * 3 + [("b", 1, t) for t in (1, 2, 3)] + [("b", 0, t) for t in (10, 11, 12)]
+    f = bootstrap_fehlklassifikation(faelle, {"a": NIE_RICHTIG_POSITIV, "b": FAST_PERFEKT}, ziehungen=300,
+                                     startwert=2, prior=0.5)
+    assert f["mitte"] > 0 and f["ziehungen_ohne_gruppe"] == 0
+
+
+def test_fehlklassifikation_npv_wirkt_auf_label_0():
+    # Pruefer M3: Label-0-Faelle in Schicht x werden Mobilitaet (NPV ~ 0). Mit PPV statt NPV blieben sie bei
+    # den uebrigen und zoegen deren Median von 51 auf rund 25.
+    from ratsradar.export import bootstrap_fehlklassifikation
+    faelle = [("p", 1, t) for t in (1, 2, 3)] + [("p", 0, t) for t in (50, 51, 52)] + [("x", 0, 1)] * 3
+    f = bootstrap_fehlklassifikation(faelle, {"p": FAST_PERFEKT, "x": NIE_RICHTIG_NEGATIV}, ziehungen=300,
+                                     startwert=2, prior=0.5)
+    assert f["mitte"] >= 45
+
+
+def test_fehlklassifikation_export_schicht_filter_und_fallzahlen(tmp_path):
+    # Pruefer M3: Muster-Faelle gehoeren zu "kandidat", Faelle ohne Durchlaufzeit fallen weg
+    from ratsradar.export import _fehlklassifikation
+    x = lambda muster, mob, tage: {"_muster": muster, "mobilitaet": mob, "durchlaufzeit_tage": tage}
+    klass = ([x(True, 0, 1)] * 3 + [x(False, 1, t) for t in (1, 2, 3)] + [x(False, 0, t) for t in (50, 51, 52)]
+             + [x(False, 1, None), x(True, 1, None)])
+    (tmp_path / "messung.json").write_text(json.dumps(messung(kandidat=NIE_RICHTIG_NEGATIV, zufall=FAST_PERFEKT)),
+                                           encoding="utf-8")
+    f = _fehlklassifikation(klass, tmp_path, {"F"})
+    # richtig: die drei Muster-Faelle (1 Tag) werden Mobilitaet, Abstand rund 50; vertauscht: negativ
+    assert f["jeffreys"]["mitte"] >= 45
+    assert f["fallzahlen"] == {"kandidat": {"label_1": 0, "label_0": 3}, "zufall": {"label_1": 3, "label_0": 3}}
+
+
+@pytest.mark.parametrize("aenderung", [{"fassung": "ALT"}, {"staemme": ["radweg"]}])
+def test_fehlklassifikation_nur_mit_passender_testmessung(tmp_path, aenderung):
+    # Pruefer K3: alte PPV/NPV nicht still weiterverwenden
+    from ratsradar.export import _fehlklassifikation
+    (tmp_path / "messung.json").write_text(json.dumps(messung(**aenderung)), encoding="utf-8")
+    with pytest.raises(ValueError):
+        _fehlklassifikation([{"_muster": False, "mobilitaet": 1, "durchlaufzeit_tage": 1}], tmp_path, {"F"})
+
+
+def test_fehlklassifikation_mit_fast_perfektem_modell_wie_ohne():
+    # Gabriel, 08.12.2026: Intervall mit Klassifikationsfehler zusaetzlich ausweisen
+    from ratsradar.export import bootstrap_fehlklassifikation
+    faelle = [("zufall", 1, t) for t in (1, 2, 3, 4, 5)] + [("zufall", 0, t) for t in (10, 11, 12, 13, 14)]
+    f = bootstrap_fehlklassifikation(faelle, {"zufall": FAST_PERFEKT}, ziehungen=500, startwert=3, prior=0.5)
+    # Jede Ziehung liegt zwischen 10 - 5 und 14 - 1, wie ohne Fehler
+    assert f["mitte"] == 9 and 5 <= f["ci95"][0] <= 9 <= f["ci95"][1] <= 13 and f["anteil_abstand_hoechstens_0"] == 0
+    assert f == bootstrap_fehlklassifikation(faelle, {"zufall": FAST_PERFEKT}, ziehungen=500, startwert=3, prior=0.5)
+    assert f["prior"] == 0.5 and f["ziehungen"] == 500 and f["startwert"] == 3
+
+
+def test_fehlklassifikation_verwaessert_den_abstand():
+    from ratsradar.export import bootstrap_fehlklassifikation
+    faelle = [("a", 1, t) for t in range(1, 21)] + [("a", 0, t) for t in range(30, 70)]
+    muenze = {"tp": 1000, "fp": 1000, "fn": 1000, "tn": 1000}  # Label ist reiner Zufall
+    gut = bootstrap_fehlklassifikation(faelle, {"a": FAST_PERFEKT}, ziehungen=300, startwert=1, prior=1.0)
+    schlecht = bootstrap_fehlklassifikation(faelle, {"a": muenze}, ziehungen=300, startwert=1, prior=1.0)
+    assert schlecht["mitte"] < gut["mitte"] and schlecht["anteil_abstand_hoechstens_0"] > 0
+
+
+def test_fehlklassifikation_prior_und_schicht_pruefen():
+    from ratsradar.export import bootstrap_fehlklassifikation
+    with pytest.raises(ValueError):
+        bootstrap_fehlklassifikation([("a", 1, 1), ("a", 0, 2)], {"a": FAST_PERFEKT}, ziehungen=10, startwert=1, prior=0)
+    with pytest.raises(KeyError):
+        bootstrap_fehlklassifikation([("b", 1, 1), ("b", 0, 2)], {"a": FAST_PERFEKT}, ziehungen=10, startwert=1, prior=1)
+
+
+def test_fehlklassifikation_im_export_nur_mit_messung(tmp_path, con_voll):
+    schreibe(con_voll, tmp_path, "2026-12-13")
+    assert json.loads((tmp_path / "kennzahlen.json").read_text(encoding="utf-8"))["bootstrap_mit_fehlklassifikation"] is None
+    (tmp_path / "messung.json").write_text(json.dumps(MESSUNG), encoding="utf-8")
+    schreibe(con_voll, tmp_path, "2026-12-13")
+    k = json.loads((tmp_path / "kennzahlen.json").read_text(encoding="utf-8"))
+    f = k["bootstrap_mit_fehlklassifikation"]
+    assert list(f) == ["jeffreys", "gleichverteilt", "fallzahlen"] and f["jeffreys"]["prior"] == 0.5 and f["gleichverteilt"]["prior"] == 1.0
+    assert f["jeffreys"]["referenz"] == "Referenzmodell X" and len(f["jeffreys"]["ci95"]) == 2
+    # nur je eine Vorlage pro Gruppe: Ziehungen, in denen eine Gruppe leer wird, sind gezaehlt
+    assert 0 < f["jeffreys"]["ziehungen_ohne_gruppe"] < f["jeffreys"]["ziehungen"]
+    assert k["bootstrap_median_abstand"]["abstand"] == 2  # die Hauptzahl bleibt
+
+
+def test_fehlklassifikation_zu_wenig_ziehungen_mit_beiden_gruppen():
+    from ratsradar.export import bootstrap_fehlklassifikation
+    nie_mob = {"tp": 0, "fp": 10**6, "fn": 0, "tn": 10**6}  # jedes Label wird praktisch sicher 0
+    assert bootstrap_fehlklassifikation([("a", 1, 1), ("a", 0, 2)], {"a": nie_mob}, ziehungen=20, startwert=1,
+                                        prior=0.5) is None
+
+
 def test_gegenrechnung_mit_titel_muster_und_bootstrap(tmp_path, con_voll):
     # Vorlage 2 (Modell: keine Mobilitaet, 12 Tage) bekommt einen Muster-Titel, Vorlage 0 (Modell: Mobilitaet) nicht
     con_voll.execute("update vorlage set titel = 'Radweg an der Musterstrasse' where oparl_id like '%/2'")

@@ -12,7 +12,7 @@ from pathlib import Path
 
 from . import config, db
 from .kennzahlen import je_vorlage
-from .muster import ist_kandidat
+from .muster import TITEL_MUSTER, ist_kandidat
 
 SPALTEN = ["oparl_id", "datum", "vorlagentyp", "mobilitaet", "unterthema", "ohne_volltext",
            "durchlaufzeit_tage", "anzahl_gremien", "vertagungen", "ergebnis"]
@@ -125,6 +125,69 @@ def bootstrap_typmix(zellen: dict[str, tuple[list, list]], *, ziehungen: int, st
             "methode": f"Abstand je Vorlagengruppe, Gewicht {gewicht} (Zahl der Vorlagen je Gruppe); "
                        "Perzentil 2,5/97,5; je Ziehung Gruppen in fester Reihenfolge, je Gruppe erst uebrige, "
                        "dann Mobilitaet, mit Zuruecklegen"}
+
+
+def bootstrap_fehlklassifikation(faelle: list[tuple[str, int, int]], schichten: dict[str, dict], *, ziehungen: int,
+                                 startwert: int, prior: float) -> dict | None:
+    """Abstand median(rest) - median(mob) mit Klassifikationsfehler (probabilistische Bias-Analyse).
+
+    faelle: (Schicht, Modell-Label 0/1, Durchlaufzeit). schichten: Schicht -> {tp, fp, fn, tn} der Testmessung.
+    Je Ziehung: PPV je Schicht aus Beta(tp + prior, fp + prior), dann NPV je Schicht aus Beta(tn + prior, fn + prior),
+    beides in der Reihenfolge von schichten; dann je Fall in Listenreihenfolge ein Zufallswert (Label 1 bleibt 1
+    mit PPV, Label 0 wird 1 mit 1 - NPV); dann erst uebrige, dann Mobilitaet mit Zuruecklegen ziehen.
+    """
+    if prior <= 0:
+        raise ValueError(f"prior muss groesser 0 sein: {prior!r}")
+    r = random.Random(startwert)
+    abstaende, leer = [], 0
+    for _ in range(ziehungen):
+        ppv = {s: r.betavariate(c["tp"] + prior, c["fp"] + prior) for s, c in schichten.items()}
+        npv = {s: r.betavariate(c["tn"] + prior, c["fn"] + prior) for s, c in schichten.items()}
+        mob, rest = [], []
+        for s, label, tage in faelle:
+            wahr = r.random() < ppv[s] if label == 1 else r.random() >= npv[s]
+            (mob if wahr else rest).append(tage)
+        if not mob or not rest:  # Ziehung ohne eine der Gruppen: kein Abstand, gezaehlt statt verworfen
+            leer += 1
+            continue
+        abstaende.append(statistics.median(r.choices(rest, k=len(rest))) - statistics.median(r.choices(mob, k=len(mob))))
+    if len(abstaende) < 2:
+        return None
+    q = statistics.quantiles(abstaende, n=40, method="inclusive")
+    return {"mitte": statistics.median(abstaende), "ci95": [q[0], q[-1]],
+            "anteil_abstand_hoechstens_0": round(sum(a <= 0 for a in abstaende) / len(abstaende), 4),
+            "prior": prior, "ziehungen": ziehungen, "ziehungen_ohne_gruppe": leer, "startwert": startwert,
+            "methode": "Simulationsintervall (Perzentil 2,5/97,5) und Median der Ziehungen; je Ziehung PPV und NPV "
+                       "je Schicht aus Beta-Posterior der Testmessung, Labels unabhaengig von der Durchlaufzeit neu "
+                       "gewuerfelt, dann erst uebrige, dann Mobilitaet, mit Zuruecklegen; nicht aus vorlagen.csv "
+                       "nachrechenbar, die Schicht haengt am Titel (nur lokale SQLite)"}
+
+
+def _fehlklassifikation(klass: list[dict], ordner: Path, fassungen: set) -> dict | None:
+    """Liest messung.json aus dem Exportordner (Ausgabe von messung.py); fehlt sie, None."""
+    pfad = ordner / "messung.json"
+    if not pfad.exists():
+        return None
+    mess = json.loads(pfad.read_text(encoding="utf-8"))
+    # Pruefer 08.12.2026: PPV/NPV gelten nur fuer dieselbe Klassifikation und dieselbe Schichtung
+    if mess["titel_muster_staemme"] != list(TITEL_MUSTER):
+        raise ValueError("messung.json passt nicht zu TITEL_MUSTER, Testmessung neu laufen lassen")
+    if fassungen != {mess["prompt_fassung"]}:
+        raise ValueError(f"Klassifikation mit Fassung {sorted(fassungen)}, Testmessung mit {mess['prompt_fassung']}")
+    schichten = {s: v["modell"] for s, v in mess["je_schicht"].items()}
+    # Schicht wie in der Testziehung: Kandidat = Titel-Muster trifft (stichprobe.py, messung.py).
+    # Die Testmessung zaehlt Modellfehler als Falschvorhersage, hier fehlen Fehler-Zeilen; ohne Wirkung,
+    # solange klassifikation_fehler und modell_fehler 0 sind.
+    faelle = [("kandidat" if x["_muster"] else "zufall", x["mobilitaet"], x["durchlaufzeit_tage"])
+              for x in klass if x["durchlaufzeit_tage"] is not None]
+    aus = {}
+    for name, prior in (("jeffreys", 0.5), ("gleichverteilt", 1.0)):
+        b = bootstrap_fehlklassifikation(faelle, schichten, ziehungen=config.BOOTSTRAP_ZIEHUNGEN,
+                                         startwert=config.STARTWERT, prior=prior)
+        aus[name] = b and {**b, "referenz": mess["label_quelle"]}
+    aus["fallzahlen"] = {s: {"label_1": sum(f[0] == s and f[1] == 1 for f in faelle),
+                             "label_0": sum(f[0] == s and f[1] == 0 for f in faelle)} for s in schichten}
+    return aus
 
 
 def _zellen(klass: list[dict]) -> dict[str, tuple[list, list]]:
@@ -253,6 +316,10 @@ def schreibe(con, ordner: Path, stand_datum: str) -> None:
         w.writerows({**x, "vorlagentyp": csv_typ(x["vorlagentyp"])} for x in z)
     k = kennzahlen(z, stand_datum)
     k["ausgeschlossene_vorlagentypen"] = ausgeschlossene_typen(con)
+    # Gabriel, 08.12.2026: Intervall mit Klassifikationsfehler zusaetzlich, die Hauptzahl bleibt
+    k["bootstrap_mit_fehlklassifikation"] = _fehlklassifikation(
+        [x for x in z if x["_klassifiziert"] and not x["_fehler"]], ordner,
+        {f for (f,) in con.execute("select distinct prompt_fassung from klasse")})
     (ordner / "kennzahlen.json").write_text(json.dumps(k, ensure_ascii=False, indent=1), encoding="utf-8")
 
 
